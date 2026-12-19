@@ -66,7 +66,9 @@ python scripts/cpp_search_demo.py --benchmark
 - 其中 17 个 C++ 核心/对齐测试覆盖 Python↔C++ 逐步等价、隐藏牌序零泄漏、
   OpenMP 确定性以及搜索吞吐；
 - 在本仓库的参考机器上，`cpp_search_demo.py --benchmark` 的 native episode
-  约为 **0.84M nodes/s**（具体数值取决于 CPU 和搜索预算）。
+  约为 **0.84M nodes/s**（具体数值取决于 CPU 和搜索预算）；
+- 全预算单图复跑 `476771922`：`WIN`、W22/21、终局 HP 19（约 294 s），与冻结的
+  50 图参考结果一致。
 
 ## 复现成果
 
