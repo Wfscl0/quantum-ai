@@ -93,5 +93,11 @@ Quantum Protocol 的游戏内容、卡牌/敌人/波次名称及相关文本归�
 （敌人统计 CSV、场景 YAML）；不包含游戏图像、音频或原始解包文件。详见
 [NOTICE.md](NOTICE.md)。
 
-本仓库目前**尚未选择开源许可证**。如要再分发或商用，请先确认代码和
-游戏派生数据的授权方式。
+## License
+
+本仓库的原创代码和文档采用 **MIT License**，详见 [LICENSE](LICENSE)。
+
+MIT 授权仅覆盖贡献者有权许可的代码和文档，不覆盖从 Quantum Protocol 游戏
+提取的派生数据（包括 `enemy_data/quantum_protocol_enemy_cards_sim.csv` 和
+`wave_data/scenarios/*.yaml`）。这些游戏派生数据仍受各自权利人的条款约束；
+详见 [NOTICE.md](NOTICE.md)。

@@ -11,8 +11,7 @@ It does not contain game binaries, images, audio, extracted DataTables or raw
 runtime dumps. The removed game-specific material remains subject to its
 original rights.
 
-No open-source license has been selected for this repository yet. Until a
-license is added, no license is granted for the repository contents, and the
-game-derived data remains subject to the rights holders' terms. Add an explicit
-license (for example MIT for the original code) before redistributing or
-reusing this work.
+The original code and documentation authored for this repository are released
+under the MIT License; see [LICENSE](LICENSE). That MIT grant does not cover
+the game-derived data (the enemy stat CSV and canonical scenario YAML files),
+which remains subject to the rights holders' terms.
