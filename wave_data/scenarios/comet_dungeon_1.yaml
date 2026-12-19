@@ -1,0 +1,863 @@
+scenario_id: EXTRACTED_COMET_001
+name: Extracted Comet Dungeon 1
+deck: CHECKMATE
+difficulty: extracted
+type: dungeon
+source: 'QPWaveFarm spawnlist extraction: spawnlist_CometDungeon1Spawner_run1.json'
+description: CometDungeon1Spawner 运行时导出的 29 波样本。
+grid:
+  columns: 5
+  enemy_rows:
+  - enemy_back
+  - enemy_front
+  coordinate_rule: col=0..4 from left to right from player view. enemy_back is the upper enemy row (game EBOARD_ROWS.BACK=1).
+    enemy_front is the lower row (game FRONT=0). Game row indices have been flipped into this YAML convention.
+player_start:
+  hp: 20
+  max_hp: 20
+  deck_policy: simulator_default_checkmate
+  initial_hand_policy: simulator_default
+  shuffle_policy: fixed_seed
+  rng_seed: 20261108
+enemy_catalog:
+  CorruptedBit:
+    display_name: CorruptedBit
+    atk: 0
+    hp: 1
+    default_countdown: 3
+    category: special_object
+    boss: false
+    notes: '毁坏模块：倒计时固定 3，结算时清空威胁并自毁（CHECKMATE 无卡组编辑器效果）。 来源: EXTRACTED_COMET_001'
+  Sanctum:
+    display_name: Sanctum
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: special_object
+    boss: false
+    notes: 'Comet 关的祭坛/遗迹目标；具体血量未从游戏数据确认。 来源: EXTRACTED_COMET_001'
+  e009_Bug_mw_normal:
+    display_name: Bug.mw
+    atk: 1
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e010_StrongBug_mw:
+    display_name: StrongBug.mw
+    atk: 2
+    hp: 3
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e012_Black_tlsm:
+    display_name: Black.tlsm
+    atk: 0
+    hp: 2
+    default_countdown: null
+    category: enemy
+    boss: false
+  e013_Red_wrm:
+    display_name: Red.wrm
+    atk: 1
+    hp: 3
+    default_countdown: null
+    category: enemy
+    boss: false
+  e014_Blue_wrm:
+    display_name: Blue.wrm
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e015_Blue_virus:
+    display_name: Blue.virus
+    atk: 1
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e017_Mine_sc:
+    display_name: Mine.sc
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: enemy
+    boss: false
+  e019_Artillery_sc:
+    display_name: Artillery.sc
+    atk: 1
+    hp: 5
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e020_Interceptor_sc:
+    display_name: Interceptor.sc
+    atk: 1
+    hp: 4
+    default_countdown: null
+    category: enemy
+    boss: false
+  e021_Red_ghst:
+    display_name: Red.ghst
+    atk: 2
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e022_Blue_ghst:
+    display_name: Blue.ghst
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e023_Chandelier_mw:
+    display_name: Chandelier.mw
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e024_MirrorShard_mw:
+    display_name: MirrorShard.mw
+    atk: 0
+    hp: 4
+    default_countdown: null
+    category: enemy
+    boss: false
+  e026_Disruptor_sc:
+    display_name: Disruptor.sc
+    atk: 2
+    hp: 5
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e028_Black_virus:
+    display_name: Black.virus
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: enemy
+    boss: false
+  e029_White_tlsm:
+    display_name: White.tlsm
+    atk: 0
+    hp: 2
+    default_countdown: null
+    category: enemy
+    boss: false
+  e030_Pathogen_mw:
+    display_name: Pathogen.mw
+    atk: 3
+    hp: 5
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e039_CryptCache:
+    display_name: CryptCache
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: cache
+    boss: false
+  e040_BitCache:
+    display_name: BitCache
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: cache
+    boss: false
+  e042_Zyrite_z:
+    display_name: Zyrite.z
+    atk: 3
+    hp: 35
+    default_countdown: 6
+    category: boss
+    boss: true
+  e043_ZyriteFragment_z:
+    display_name: ZyriteFragment.z
+    atk: 3
+    hp: 2
+    default_countdown: 6
+    category: boss_minion
+    boss: false
+  e044_Zlime_z:
+    display_name: Zlime.z
+    atk: 3
+    hp: 40
+    default_countdown: 6
+    category: boss
+    boss: true
+  e055_Zira_z_collision_first:
+    display_name: Zira.z
+    atk: 3
+    hp: 22
+    default_countdown: null
+    category: boss
+    boss: true
+  e058_Zira_z_fall_first:
+    display_name: Zira.z
+    atk: 5
+    hp: 30
+    default_countdown: null
+    category: boss
+    boss: true
+  e059_Afterimage:
+    display_name: Afterimage
+    atk: 3
+    hp: 3
+    default_countdown: 6
+    category: boss_minion
+    boss: false
+  e061_Zira_z_fall_third:
+    display_name: Zira.z
+    atk: 20
+    hp: 60
+    default_countdown: null
+    category: boss
+    boss: true
+  e062_ShadowSabre:
+    display_name: ShadowSabre
+    atk: 2
+    hp: 4
+    default_countdown: 6
+    category: boss_minion
+    boss: false
+  e064_Zira_z_fall_final:
+    display_name: Zira.z
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: boss
+    boss: true
+  lootDummy:
+    display_name: Loot Dummy
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: special_object
+    boss: false
+    notes: '占位掉落物；不是正常敌人。 来源: EXTRACTED_COMET_001'
+waves:
+- wave: 1
+  type: normal
+  duration: 20
+  enemies:
+  - id: w1_e1
+    type: lootDummy
+    row: enemy_front
+    col: 1
+    internal: lootDummy
+  - id: w1_e2
+    type: lootDummy
+    row: enemy_front
+    col: 2
+    internal: lootDummy
+  - id: w1_e3
+    type: lootDummy
+    row: enemy_front
+    col: 3
+    internal: lootDummy
+- wave: 2
+  type: normal
+  duration: 10
+  enemies:
+  - id: w2_e1
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 2
+    internal: enemyWormRed
+- wave: 3
+  type: normal
+  duration: 5
+  enemies:
+  - id: w3_e1
+    type: e009_Bug_mw_normal
+    row: enemy_back
+    col: 0
+    internal: enemyBug
+  - id: w3_e2
+    type: e020_Interceptor_sc
+    row: enemy_back
+    col: 1
+    internal: enemyInterceptor
+  - id: w3_e3
+    type: e039_CryptCache
+    row: enemy_back
+    col: 2
+    internal: enemyCache
+  - id: w3_e4
+    type: e020_Interceptor_sc
+    row: enemy_back
+    col: 3
+    internal: enemyInterceptor
+  - id: w3_e5
+    type: e009_Bug_mw_normal
+    row: enemy_back
+    col: 4
+    internal: enemyBug
+- wave: 4
+  type: normal
+  duration: 15
+  enemies:
+  - id: w4_e1
+    type: e010_StrongBug_mw
+    row: enemy_front
+    col: 1
+    internal: enemyStrongBug
+  - id: w4_e2
+    type: e010_StrongBug_mw
+    row: enemy_front
+    col: 2
+    internal: enemyStrongBug
+  - id: w4_e3
+    type: e010_StrongBug_mw
+    row: enemy_front
+    col: 3
+    internal: enemyStrongBug
+  - id: w4_e4
+    type: e010_StrongBug_mw
+    row: enemy_back
+    col: 2
+    internal: enemyStrongBug
+- wave: 5
+  type: normal
+  duration: 10
+  enemies:
+  - id: w5_e1
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w5_e2
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusBlue
+  - id: w5_e3
+    type: e010_StrongBug_mw
+    row: enemy_back
+    col: 1
+    internal: enemyStrongBug
+  - id: w5_e4
+    type: e010_StrongBug_mw
+    row: enemy_back
+    col: 3
+    internal: enemyStrongBug
+- wave: 6
+  type: normal
+  duration: 20
+  enemies:
+  - id: w6_e1
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 0
+    internal: enemyBug
+  - id: w6_e2
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 1
+    internal: enemyBug
+  - id: w6_e3
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 2
+    internal: enemyBug
+  - id: w6_e4
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 3
+    internal: enemyBug
+  - id: w6_e5
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 4
+    internal: enemyBug
+  - id: w6_e6
+    type: e012_Black_tlsm
+    row: enemy_back
+    col: 0
+    internal: enemyTalismanBlack
+  - id: w6_e7
+    type: e012_Black_tlsm
+    row: enemy_back
+    col: 4
+    internal: enemyTalismanBlack
+- wave: 7
+  type: normal
+  duration: 20
+  enemies:
+  - id: w7_e1
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w7_e2
+    type: e015_Blue_virus
+    row: enemy_back
+    col: 0
+    internal: enemyVirusBlue
+  - id: w7_e3
+    type: e015_Blue_virus
+    row: enemy_back
+    col: 1
+    internal: enemyVirusBlue
+  - id: w7_e4
+    type: e010_StrongBug_mw
+    row: enemy_front
+    col: 3
+    internal: enemyStrongBug
+  - id: w7_e5
+    type: e010_StrongBug_mw
+    row: enemy_back
+    col: 3
+    internal: enemyStrongBug
+  - id: w7_e6
+    type: e010_StrongBug_mw
+    row: enemy_back
+    col: 4
+    internal: enemyStrongBug
+- wave: 8
+  type: pre_boss
+  duration: 10
+  enemies:
+  - id: w8_e1
+    type: CorruptedBit
+    row: enemy_front
+    col: 2
+    internal: bossWaystone
+    overwrite: true
+    countdown: 3
+- wave: 9
+  type: boss
+  duration: 10
+  enemies:
+  - id: w9_e1
+    type: e042_Zyrite_z
+    row: enemy_front
+    col: 2
+    internal: boss1
+    overwrite: true
+  - id: w9_e2
+    type: e043_ZyriteFragment_z
+    row: enemy_front
+    col: 1
+    internal: boss1Minion
+    overwrite: true
+  - id: w9_e3
+    type: e043_ZyriteFragment_z
+    row: enemy_front
+    col: 3
+    internal: boss1Minion
+    overwrite: true
+- wave: 10
+  type: normal
+  duration: 10
+  enemies:
+  - id: w10_e1
+    type: Sanctum
+    row: enemy_front
+    col: 2
+    internal: cometSanctum1
+- wave: 11
+  type: normal
+  duration: 10
+  enemies:
+  - id: w11_e1
+    type: lootDummy
+    row: enemy_front
+    col: 1
+    internal: lootDummy
+  - id: w11_e2
+    type: e040_BitCache
+    row: enemy_front
+    col: 2
+    internal: enemyCacheRandom
+  - id: w11_e3
+    type: lootDummy
+    row: enemy_front
+    col: 3
+    internal: lootDummy
+- wave: 12
+  type: normal
+  duration: 8
+  enemies:
+  - id: w12_e1
+    type: e017_Mine_sc
+    row: enemy_front
+    col: 1
+    internal: enemyMine
+  - id: w12_e2
+    type: e022_Blue_ghst
+    row: enemy_front
+    col: 2
+    internal: enemyGhostBlue
+  - id: w12_e3
+    type: e017_Mine_sc
+    row: enemy_front
+    col: 3
+    internal: enemyMine
+- wave: 13
+  type: normal
+  duration: 20
+  enemies:
+  - id: w13_e1
+    type: e024_MirrorShard_mw
+    row: enemy_back
+    col: 1
+    internal: enemyMirrorShard
+  - id: w13_e2
+    type: e024_MirrorShard_mw
+    row: enemy_front
+    col: 2
+    internal: enemyMirrorShard
+  - id: w13_e3
+    type: e024_MirrorShard_mw
+    row: enemy_back
+    col: 3
+    internal: enemyMirrorShard
+  - id: w13_e4
+    type: e039_CryptCache
+    row: enemy_back
+    col: 2
+    internal: enemyCache
+- wave: 14
+  type: normal
+  duration: 20
+  enemies:
+  - id: w14_e1
+    type: e021_Red_ghst
+    row: enemy_front
+    col: 1
+    internal: enemyGhostRed
+  - id: w14_e2
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 2
+    internal: enemyInterceptor
+  - id: w14_e3
+    type: e021_Red_ghst
+    row: enemy_front
+    col: 3
+    internal: enemyGhostRed
+  - id: w14_e4
+    type: e020_Interceptor_sc
+    row: enemy_back
+    col: 2
+    internal: enemyInterceptor
+  - id: w14_e5
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 4
+    internal: enemyChandelier
+- wave: 15
+  type: normal
+  duration: 10
+  enemies:
+  - id: w15_e1
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 1
+    internal: enemyInterceptor
+  - id: w15_e2
+    type: e017_Mine_sc
+    row: enemy_front
+    col: 2
+    internal: enemyMine
+  - id: w15_e3
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 3
+    internal: enemyInterceptor
+  - id: w15_e4
+    type: e014_Blue_wrm
+    row: enemy_back
+    col: 1
+    internal: enemyWormBlue
+  - id: w15_e5
+    type: e014_Blue_wrm
+    row: enemy_back
+    col: 3
+    internal: enemyWormBlue
+- wave: 16
+  type: pre_boss
+  duration: 10
+  enemies:
+  - id: w16_e1
+    type: CorruptedBit
+    row: enemy_front
+    col: 2
+    internal: bossWaystone
+    overwrite: true
+    countdown: 3
+- wave: 17
+  type: boss
+  duration: 10
+  enemies:
+  - id: w17_e1
+    type: e044_Zlime_z
+    row: enemy_front
+    col: 2
+    internal: boss2
+    overwrite: true
+- wave: 18
+  type: normal
+  duration: 10
+  enemies:
+  - id: w18_e1
+    type: Sanctum
+    row: enemy_front
+    col: 2
+    internal: cometSanctum2
+- wave: 19
+  type: normal
+  duration: 10
+  enemies:
+  - id: w19_e1
+    type: lootDummy
+    row: enemy_front
+    col: 1
+    internal: lootDummy
+  - id: w19_e2
+    type: lootDummy
+    row: enemy_front
+    col: 2
+    internal: lootDummy
+  - id: w19_e3
+    type: lootDummy
+    row: enemy_back
+    col: 2
+    internal: lootDummy
+  - id: w19_e4
+    type: lootDummy
+    row: enemy_front
+    col: 3
+    internal: lootDummy
+- wave: 20
+  type: normal
+  duration: 8
+  enemies:
+  - id: w20_e1
+    type: e026_Disruptor_sc
+    row: enemy_front
+    col: 1
+    internal: enemyDisruptor
+  - id: w20_e2
+    type: e017_Mine_sc
+    row: enemy_front
+    col: 2
+    internal: enemyMine
+  - id: w20_e3
+    type: e026_Disruptor_sc
+    row: enemy_front
+    col: 3
+    internal: enemyDisruptor
+- wave: 21
+  type: normal
+  duration: 20
+  enemies:
+  - id: w21_e1
+    type: e019_Artillery_sc
+    row: enemy_front
+    col: 0
+    internal: enemyArtillery
+  - id: w21_e2
+    type: e019_Artillery_sc
+    row: enemy_front
+    col: 1
+    internal: enemyArtillery
+  - id: w21_e3
+    type: e019_Artillery_sc
+    row: enemy_front
+    col: 2
+    internal: enemyArtillery
+  - id: w21_e4
+    type: e019_Artillery_sc
+    row: enemy_front
+    col: 3
+    internal: enemyArtillery
+  - id: w21_e5
+    type: e019_Artillery_sc
+    row: enemy_front
+    col: 4
+    internal: enemyArtillery
+  - id: w21_e6
+    type: e039_CryptCache
+    row: enemy_back
+    col: 2
+    internal: enemyCache
+- wave: 22
+  type: normal
+  duration: 20
+  enemies:
+  - id: w22_e1
+    type: e024_MirrorShard_mw
+    row: enemy_front
+    col: 1
+    internal: enemyMirrorShard
+  - id: w22_e2
+    type: e030_Pathogen_mw
+    row: enemy_front
+    col: 2
+    internal: enemyPathogen
+  - id: w22_e3
+    type: e024_MirrorShard_mw
+    row: enemy_front
+    col: 3
+    internal: enemyMirrorShard
+  - id: w22_e4
+    type: e029_White_tlsm
+    row: enemy_back
+    col: 1
+    internal: enemyTalismanWhite
+  - id: w22_e5
+    type: e029_White_tlsm
+    row: enemy_back
+    col: 3
+    internal: enemyTalismanWhite
+- wave: 23
+  type: normal
+  duration: 8
+  enemies:
+  - id: w23_e1
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 1
+    internal: enemyBug
+  - id: w23_e2
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 2
+    internal: enemyBug
+  - id: w23_e3
+    type: e010_StrongBug_mw
+    row: enemy_back
+    col: 2
+    internal: enemyStrongBug
+  - id: w23_e4
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 3
+    internal: enemyBug
+- wave: 24
+  type: normal
+  duration: 10
+  enemies:
+  - id: w24_e1
+    type: e028_Black_virus
+    row: enemy_front
+    col: 1
+    internal: enemyBlackVirus
+  - id: w24_e2
+    type: e028_Black_virus
+    row: enemy_front
+    col: 2
+    internal: enemyBlackVirus
+  - id: w24_e3
+    type: e040_BitCache
+    row: enemy_back
+    col: 2
+    internal: enemyCacheRandom
+  - id: w24_e4
+    type: e028_Black_virus
+    row: enemy_front
+    col: 3
+    internal: enemyBlackVirus
+- wave: 25
+  type: normal
+  duration: 10
+  enemies:
+  - id: w25_e1
+    type: Sanctum
+    row: enemy_front
+    col: 2
+    internal: cometRuinSanctum
+    overwrite: true
+- wave: 26
+  type: boss
+  duration: 10
+  enemies:
+  - id: w26_e1
+    type: e059_Afterimage
+    row: enemy_front
+    col: 1
+    internal: bossComet1Minion
+    overwrite: true
+  - id: w26_e2
+    type: e055_Zira_z_collision_first
+    row: enemy_front
+    col: 2
+    internal: bossComet1
+    overwrite: true
+- wave: 27
+  type: boss
+  duration: 10
+  enemies:
+  - id: w27_e1
+    type: e058_Zira_z_fall_first
+    row: enemy_front
+    col: 2
+    internal: bossComet2
+    overwrite: true
+- wave: 28
+  type: boss
+  duration: 10
+  enemies:
+  - id: w28_e1
+    type: e062_ShadowSabre
+    row: enemy_front
+    col: 1
+    internal: bossComet3Minion
+    overwrite: true
+  - id: w28_e2
+    type: e061_Zira_z_fall_third
+    row: enemy_front
+    col: 2
+    internal: bossComet3
+    overwrite: true
+  - id: w28_e3
+    type: e062_ShadowSabre
+    row: enemy_front
+    col: 3
+    internal: bossComet3Minion
+    overwrite: true
+- wave: 29
+  type: boss
+  duration: -1
+  enemies:
+  - id: w29_e1
+    type: e064_Zira_z_fall_final
+    row: enemy_front
+    col: 2
+    internal: bossCometDefeat
+    overwrite: true
+strategic_stall:
+  enabled: false
+reward_config:
+  terminal:
+    win: 100.0
+    lose: -100.0
+  per_wave_clear: 10.0
+  boss_kill: 50.0
+  shaping:
+    enemy_damage_dealt: 0.2
+    enemy_killed: 3.0
+    boss_damage_dealt: 0.3
+    low_countdown_enemy_killed_bonus: 1.5
+  penalties:
+    excessive_turn_count: -0.05
+training_limits:
+  max_macro_actions_per_episode: null
+  max_turns_per_wave: 14
+  allow_undo_in_training: false
+  action_mask_required: true
+ai_notes:
+- 数据来自 QPWaveFarm 运行时导出的 ASpawnController.spawnList。
+- '游戏 EBOARD_ROWS: FRONT=0, BACK=1；本 YAML 已翻转成 enemy_front/enemy_back。'
+- duration 是游戏里的 turnCountDuration（波次持续倒计时），不是每张卡的 countdown。
+- 普通敌人没有写 countdown：实际生成倒计时是随机值再减去威胁值。
+- CorruptedBit（bossWaystone）固定 countdown=3。
+- lootDummy / Sanctum 是特殊目标，不是普通敌人。
+- 地牢关的 spawnList 在每次进入时随机生成；本文件是单次样本。

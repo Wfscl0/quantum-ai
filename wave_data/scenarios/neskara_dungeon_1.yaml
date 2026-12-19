@@ -1,0 +1,425 @@
+scenario_id: EXTRACTED_NESKARA_001
+name: Extracted Neskara Dungeon 1
+deck: CHECKMATE
+difficulty: extracted
+type: dungeon
+source: 'QPWaveFarm spawnlist extraction: spawnlist_NeskaraDungeon1Spawner_run1.json'
+description: NeskaraDungeon1Spawner 运行时导出的 17 波样本。
+grid:
+  columns: 5
+  enemy_rows:
+  - enemy_back
+  - enemy_front
+  coordinate_rule: col=0..4 from left to right from player view. enemy_back is the upper enemy row (game EBOARD_ROWS.BACK=1).
+    enemy_front is the lower row (game FRONT=0). Game row indices have been flipped into this YAML convention.
+player_start:
+  hp: 20
+  max_hp: 20
+  deck_policy: simulator_default_checkmate
+  initial_hand_policy: simulator_default
+  shuffle_policy: fixed_seed
+  rng_seed: 20261108
+enemy_catalog:
+  CorruptedBit:
+    display_name: CorruptedBit
+    atk: 0
+    hp: 1
+    default_countdown: 3
+    category: special_object
+    boss: false
+    notes: '毁坏模块：倒计时固定 3，结算时清空威胁并自毁（CHECKMATE 无卡组编辑器效果）。 来源: EXTRACTED_NESKARA_001'
+  e012_Black_tlsm:
+    display_name: Black.tlsm
+    atk: 0
+    hp: 2
+    default_countdown: null
+    category: enemy
+    boss: false
+  e013_Red_wrm:
+    display_name: Red.wrm
+    atk: 1
+    hp: 3
+    default_countdown: null
+    category: enemy
+    boss: false
+  e015_Blue_virus:
+    display_name: Blue.virus
+    atk: 1
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e016_Red_virus:
+    display_name: Red.virus
+    atk: 1
+    hp: 1
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e046_Zarakuri_z:
+    display_name: Zarakuri.z
+    atk: 0
+    hp: 45
+    default_countdown: null
+    category: boss
+    boss: true
+  lootDummy:
+    display_name: Loot Dummy
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: special_object
+    boss: false
+    notes: '占位掉落物；不是正常敌人。 来源: EXTRACTED_NESKARA_001'
+waves:
+- wave: 1
+  type: normal
+  duration: 20
+  enemies:
+  - id: w1_e1
+    type: lootDummy
+    row: enemy_front
+    col: 1
+    internal: lootDummy
+  - id: w1_e2
+    type: lootDummy
+    row: enemy_front
+    col: 2
+    internal: lootDummy
+  - id: w1_e3
+    type: lootDummy
+    row: enemy_front
+    col: 3
+    internal: lootDummy
+- wave: 2
+  type: normal
+  duration: 10
+  enemies:
+  - id: w2_e1
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 2
+    internal: enemyWormRed
+- wave: 3
+  type: normal
+  duration: 10
+  enemies:
+  - id: w3_e1
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 1
+    internal: enemyWormRed
+  - id: w3_e2
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 2
+    internal: enemyWormRed
+  - id: w3_e3
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 3
+    internal: enemyWormRed
+- wave: 4
+  type: normal
+  duration: 10
+  enemies:
+  - id: w4_e1
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusBlue
+- wave: 5
+  type: normal
+  duration: 10
+  enemies:
+  - id: w5_e1
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w5_e2
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusBlue
+- wave: 6
+  type: normal
+  duration: 10
+  enemies:
+  - id: w6_e1
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 1
+    internal: enemyWormRed
+  - id: w6_e2
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusBlue
+  - id: w6_e3
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 3
+    internal: enemyWormRed
+- wave: 7
+  type: normal
+  duration: 10
+  enemies:
+  - id: w7_e1
+    type: e016_Red_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusRed
+- wave: 8
+  type: normal
+  duration: 15
+  enemies:
+  - id: w8_e1
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w8_e2
+    type: e016_Red_virus
+    row: enemy_back
+    col: 1
+    internal: enemyVirusRed
+  - id: w8_e3
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusBlue
+  - id: w8_e4
+    type: e016_Red_virus
+    row: enemy_back
+    col: 3
+    internal: enemyVirusRed
+- wave: 9
+  type: normal
+  duration: 15
+  enemies:
+  - id: w9_e1
+    type: e016_Red_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusRed
+  - id: w9_e2
+    type: e016_Red_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusRed
+  - id: w9_e3
+    type: e016_Red_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusRed
+  - id: w9_e4
+    type: e015_Blue_virus
+    row: enemy_back
+    col: 2
+    internal: enemyVirusBlue
+- wave: 10
+  type: normal
+  duration: 15
+  enemies:
+  - id: w10_e1
+    type: e016_Red_virus
+    row: enemy_back
+    col: 1
+    internal: enemyVirusRed
+  - id: w10_e2
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w10_e3
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusBlue
+- wave: 11
+  type: normal
+  duration: 10
+  enemies:
+  - id: w11_e1
+    type: e012_Black_tlsm
+    row: enemy_front
+    col: 2
+    internal: enemyTalismanBlack
+- wave: 12
+  type: normal
+  duration: 10
+  enemies:
+  - id: w12_e1
+    type: e012_Black_tlsm
+    row: enemy_front
+    col: 1
+    internal: enemyTalismanBlack
+  - id: w12_e2
+    type: e016_Red_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusRed
+  - id: w12_e3
+    type: e016_Red_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusRed
+- wave: 13
+  type: normal
+  duration: 10
+  enemies:
+  - id: w13_e1
+    type: e016_Red_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusRed
+  - id: w13_e2
+    type: e012_Black_tlsm
+    row: enemy_back
+    col: 1
+    internal: enemyTalismanBlack
+  - id: w13_e3
+    type: e012_Black_tlsm
+    row: enemy_back
+    col: 3
+    internal: enemyTalismanBlack
+  - id: w13_e4
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w13_e5
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusBlue
+- wave: 14
+  type: normal
+  duration: 10
+  enemies:
+  - id: w14_e1
+    type: e016_Red_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusRed
+  - id: w14_e2
+    type: e016_Red_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusRed
+  - id: w14_e3
+    type: e015_Blue_virus
+    row: enemy_back
+    col: 3
+    internal: enemyVirusBlue
+  - id: w14_e4
+    type: e012_Black_tlsm
+    row: enemy_back
+    col: 2
+    internal: enemyTalismanBlack
+- wave: 15
+  type: normal
+  duration: 15
+  enemies:
+  - id: w15_e1
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 0
+    internal: enemyVirusBlue
+  - id: w15_e2
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusBlue
+  - id: w15_e3
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 2
+    internal: enemyVirusBlue
+  - id: w15_e4
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusBlue
+  - id: w15_e5
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 4
+    internal: enemyVirusBlue
+  - id: w15_e6
+    type: e016_Red_virus
+    row: enemy_back
+    col: 1
+    internal: enemyVirusRed
+  - id: w15_e7
+    type: e012_Black_tlsm
+    row: enemy_back
+    col: 2
+    internal: enemyTalismanBlack
+  - id: w15_e8
+    type: e016_Red_virus
+    row: enemy_back
+    col: 3
+    internal: enemyVirusRed
+- wave: 16
+  type: pre_boss
+  duration: 10
+  enemies:
+  - id: w16_e1
+    type: CorruptedBit
+    row: enemy_front
+    col: 2
+    internal: bossWaystone
+    overwrite: true
+    countdown: 3
+- wave: 17
+  type: boss
+  duration: 10
+  enemies:
+  - id: w17_e1
+    type: e046_Zarakuri_z
+    row: enemy_front
+    col: 2
+    internal: boss3
+    overwrite: true
+  - id: w17_e2
+    type: e016_Red_virus
+    row: enemy_front
+    col: 1
+    internal: enemyVirusRed
+    overwrite: true
+  - id: w17_e3
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 3
+    internal: enemyVirusBlue
+    overwrite: true
+strategic_stall:
+  enabled: false
+reward_config:
+  terminal:
+    win: 100.0
+    lose: -100.0
+  per_wave_clear: 10.0
+  boss_kill: 50.0
+  shaping:
+    enemy_damage_dealt: 0.2
+    enemy_killed: 3.0
+    boss_damage_dealt: 0.3
+    low_countdown_enemy_killed_bonus: 1.5
+  penalties:
+    excessive_turn_count: -0.05
+training_limits:
+  max_macro_actions_per_episode: null
+  max_turns_per_wave: 14
+  allow_undo_in_training: false
+  action_mask_required: true
+ai_notes:
+- 数据来自 QPWaveFarm 运行时导出的 ASpawnController.spawnList。
+- '游戏 EBOARD_ROWS: FRONT=0, BACK=1；本 YAML 已翻转成 enemy_front/enemy_back。'
+- duration 是游戏里的 turnCountDuration（波次持续倒计时），不是每张卡的 countdown。
+- 普通敌人没有写 countdown：实际生成倒计时是随机值再减去威胁值。
+- CorruptedBit（bossWaystone）固定 countdown=3。
+- lootDummy / Sanctum 是特殊目标，不是普通敌人。
+- 地牢关的 spawnList 在每次进入时随机生成；本文件是单次样本。

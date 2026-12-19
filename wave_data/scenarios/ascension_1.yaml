@@ -1,0 +1,894 @@
+scenario_id: EXTRACTED_ASCENSION_1_PASS_2
+name: Extracted Ascension 1 (pass 2, 3 bosses)
+deck: CHECKMATE
+difficulty: extracted
+type: ascension
+source: 'QPWaveFarm spawnlist: spawnlist_ascension1__BP_DepthsInfiniteSpawner_C_run6.json, spawnlist_ascension1__BP_DepthsInfiniteSpawner_C_run7.json,
+  spawnlist_ascension1__BP_DepthsInfiniteSpawner_C_run8.json'
+description: 进阶 1 一局三段（pass 2），每段小怪波 + bossWaystone + boss。
+ascension:
+  level: 1
+  pass: pass 2
+  segments:
+  - segment: 1
+    difficulty: 1
+    numWaves: 6
+    location: neskara
+    pools_available: true
+    pools:
+      enemies0:
+      - enemyBug
+      - enemyArtillery
+      - enemyVirusBlue
+      - enemyWormRed
+      enemies0_ids:
+      - e009_Bug_mw_normal
+      - e019_Artillery_sc
+      - e015_Blue_virus
+      - e013_Red_wrm
+      enemies1:
+      - enemyChandelier
+      - enemyGhostRed
+      - enemyInterceptor
+      enemies1_ids:
+      - e023_Chandelier_mw
+      - e021_Red_ghst
+      - e020_Interceptor_sc
+      enemies2:
+      - enemyMiasma
+      - enemySignal
+      enemies2_ids:
+      - e032_Miasma_ex
+      - e035_Trance_ex
+    boss:
+    - e050_Zirus_z
+  - segment: 2
+    difficulty: 2
+    numWaves: 5
+    location: comet3
+    pools_available: true
+    pools:
+      enemies0:
+      - enemyChandelier
+      - enemyRail
+      - enemyWormBlue
+      - enemyWormRed
+      enemies0_ids:
+      - e023_Chandelier_mw
+      - e018_RailGun_sc
+      - e014_Blue_wrm
+      - e013_Red_wrm
+      enemies1:
+      - enemyRail
+      - enemyTalismanBlack
+      - enemyTalismanWhite
+      enemies1_ids:
+      - e018_RailGun_sc
+      - e012_Black_tlsm
+      - e029_White_tlsm
+      enemies2:
+      - enemyDaggers
+      - enemySignal
+      enemies2_ids:
+      - e033_Daggers_ex
+      - e035_Trance_ex
+    boss:
+    - e065_Remi_dark
+  - segment: 3
+    difficulty: 3
+    numWaves: 4
+    location: mirror
+    pools_available: true
+    pools:
+      enemies0:
+      - enemyArtillery
+      - enemyDisruptor
+      - enemyGhostRed
+      - enemyRail
+      enemies0_ids:
+      - e019_Artillery_sc
+      - e026_Disruptor_sc
+      - e021_Red_ghst
+      - e018_RailGun_sc
+      enemies1:
+      - enemyChandelier
+      - enemyGhostBlue
+      - enemyInterceptor
+      enemies1_ids:
+      - e023_Chandelier_mw
+      - e022_Blue_ghst
+      - e020_Interceptor_sc
+      enemies2:
+      - enemyDaggers
+      - enemySignal
+      enemies2_ids:
+      - e033_Daggers_ex
+      - e035_Trance_ex
+    boss:
+    - e074_Demeter_dark
+grid:
+  columns: 5
+  enemy_rows:
+  - enemy_back
+  - enemy_front
+  coordinate_rule: col=0..4 from left to right from player view. enemy_back is the upper enemy row (game BACK=1). enemy_front
+    is the lower row (game FRONT=0). Game rows have been flipped into this YAML convention.
+player_start:
+  hp: 20
+  max_hp: 20
+  deck_policy: simulator_default_checkmate
+  initial_hand_policy: simulator_default
+  shuffle_policy: fixed_seed
+  rng_seed: 20261127
+enemy_catalog:
+  CorruptedBit:
+    display_name: CorruptedBit
+    atk: 0
+    hp: 1
+    default_countdown: 3
+    category: special_object
+    boss: false
+    notes: 毁坏模块：倒计时固定 3，结算时清空威胁并自毁（CHECKMATE 无卡组编辑器效果）。
+  e009_Bug_mw_normal:
+    display_name: Bug.mw
+    atk: 1
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e012_Black_tlsm:
+    display_name: Black.tlsm
+    atk: 0
+    hp: 2
+    default_countdown: null
+    category: enemy
+    boss: false
+  e013_Red_wrm:
+    display_name: Red.wrm
+    atk: 1
+    hp: 3
+    default_countdown: null
+    category: enemy
+    boss: false
+  e014_Blue_wrm:
+    display_name: Blue.wrm
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e015_Blue_virus:
+    display_name: Blue.virus
+    atk: 1
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e018_RailGun_sc:
+    display_name: RailGun.sc
+    atk: 2
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e019_Artillery_sc:
+    display_name: Artillery.sc
+    atk: 1
+    hp: 5
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e020_Interceptor_sc:
+    display_name: Interceptor.sc
+    atk: 1
+    hp: 4
+    default_countdown: null
+    category: enemy
+    boss: false
+  e021_Red_ghst:
+    display_name: Red.ghst
+    atk: 2
+    hp: 2
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e022_Blue_ghst:
+    display_name: Blue.ghst
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e023_Chandelier_mw:
+    display_name: Chandelier.mw
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e026_Disruptor_sc:
+    display_name: Disruptor.sc
+    atk: 2
+    hp: 5
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e029_White_tlsm:
+    display_name: White.tlsm
+    atk: 0
+    hp: 2
+    default_countdown: null
+    category: enemy
+    boss: false
+  e032_Miasma_ex:
+    display_name: Miasma.ex
+    atk: 0
+    hp: 2
+    default_countdown: null
+    category: enemy
+    boss: false
+  e033_Daggers_ex:
+    display_name: Daggers.ex
+    atk: 1
+    hp: 4
+    default_countdown: 6
+    category: enemy
+    boss: false
+  e035_Trance_ex:
+    display_name: Trance.ex
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: enemy
+    boss: false
+  e039_CryptCache:
+    display_name: CryptCache
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: cache
+    boss: false
+  e040_BitCache:
+    display_name: BitCache
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: cache
+    boss: false
+  e050_Zirus_z:
+    display_name: Zirus.z
+    atk: 1
+    hp: 35
+    default_countdown: null
+    category: boss
+    boss: true
+  e051_ZightArm_z:
+    display_name: ZightArm.z
+    atk: 2
+    hp: 50
+    default_countdown: 6
+    category: boss_part
+    boss: false
+  e052_ZeftArm_z:
+    display_name: ZeftArm.z
+    atk: 3
+    hp: 40
+    default_countdown: null
+    category: boss_part
+    boss: false
+  e065_Remi_dark:
+    display_name: Remi.dark
+    atk: 0
+    hp: 55
+    default_countdown: null
+    category: boss
+    boss: true
+  e066_Note:
+    display_name: Note
+    atk: 1
+    hp: 1
+    default_countdown: 6
+    category: boss_minion
+    boss: false
+  e074_Demeter_dark:
+    display_name: Demeter.dark
+    atk: 1
+    hp: 65
+    default_countdown: null
+    category: boss
+    boss: true
+  e075_BlackThorns:
+    display_name: BlackThorns
+    atk: 2
+    hp: 10
+    default_countdown: 6
+    category: boss_minion
+    boss: false
+waves:
+- wave: 1
+  type: normal
+  duration: 30
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w1_e1
+    type: e015_Blue_virus
+    row: enemy_back
+    col: 3
+    internal: enemyVirusBlue
+  - id: w1_e2
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 0
+    internal: enemyBug
+  - id: w1_e3
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 1
+    internal: enemyInterceptor
+- wave: 2
+  type: normal
+  duration: 17
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w2_e1
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 1
+    internal: enemyWormRed
+  - id: w2_e2
+    type: e019_Artillery_sc
+    row: enemy_front
+    col: 2
+    internal: enemyArtillery
+  - id: w2_e3
+    type: e021_Red_ghst
+    row: enemy_back
+    col: 1
+    internal: enemyGhostRed
+  - id: w2_e4
+    type: e021_Red_ghst
+    row: enemy_back
+    col: 2
+    internal: enemyGhostRed
+  - id: w2_e5
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 3
+    internal: enemySignal
+- wave: 3
+  type: normal
+  duration: 23
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w3_e1
+    type: e013_Red_wrm
+    row: enemy_back
+    col: 0
+    internal: enemyWormRed
+  - id: w3_e2
+    type: e013_Red_wrm
+    row: enemy_back
+    col: 2
+    internal: enemyWormRed
+  - id: w3_e3
+    type: e013_Red_wrm
+    row: enemy_back
+    col: 4
+    internal: enemyWormRed
+  - id: w3_e4
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 0
+    internal: enemyWormRed
+  - id: w3_e5
+    type: e013_Red_wrm
+    row: enemy_front
+    col: 4
+    internal: enemyWormRed
+  - id: w3_e6
+    type: e032_Miasma_ex
+    row: enemy_back
+    col: 1
+    internal: enemyMiasma
+  - id: w3_e7
+    type: e032_Miasma_ex
+    row: enemy_back
+    col: 3
+    internal: enemyMiasma
+- wave: 4
+  type: normal
+  duration: 11
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w4_e1
+    type: e013_Red_wrm
+    row: enemy_back
+    col: 3
+    internal: enemyWormRed
+  - id: w4_e2
+    type: e015_Blue_virus
+    row: enemy_front
+    col: 0
+    internal: enemyVirusBlue
+  - id: w4_e3
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 1
+    internal: enemyInterceptor
+- wave: 5
+  type: normal
+  duration: 17
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w5_e1
+    type: e009_Bug_mw_normal
+    row: enemy_back
+    col: 0
+    internal: enemyBug
+  - id: w5_e2
+    type: e039_CryptCache
+    row: enemy_back
+    col: 2
+    internal: enemyCache
+  - id: w5_e3
+    type: e009_Bug_mw_normal
+    row: enemy_back
+    col: 4
+    internal: enemyBug
+  - id: w5_e4
+    type: e023_Chandelier_mw
+    row: enemy_front
+    col: 1
+    internal: enemyChandelier
+  - id: w5_e5
+    type: e035_Trance_ex
+    row: enemy_front
+    col: 3
+    internal: enemySignal
+- wave: 6
+  type: normal
+  duration: 20
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w6_e1
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 1
+    internal: enemyBug
+  - id: w6_e2
+    type: e009_Bug_mw_normal
+    row: enemy_front
+    col: 3
+    internal: enemyBug
+  - id: w6_e3
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 0
+    internal: enemyChandelier
+  - id: w6_e4
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 4
+    internal: enemyChandelier
+  - id: w6_e5
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 1
+    internal: enemySignal
+  - id: w6_e6
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 3
+    internal: enemySignal
+- wave: 7
+  type: pre_boss
+  duration: 10
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w7_e1
+    type: CorruptedBit
+    row: enemy_front
+    col: 2
+    internal: bossWaystone
+    overwrite: true
+    countdown: 3
+- wave: 8
+  type: boss
+  duration: 10
+  segment: 1
+  ascension_difficulty: 1
+  enemies:
+  - id: w8_e1
+    type: e051_ZightArm_z
+    row: enemy_front
+    col: 1
+    internal: boss5Right
+    overwrite: true
+  - id: w8_e2
+    type: e050_Zirus_z
+    row: enemy_front
+    col: 2
+    internal: boss5
+    overwrite: true
+  - id: w8_e3
+    type: e052_ZeftArm_z
+    row: enemy_front
+    col: 3
+    internal: boss5Left
+    overwrite: true
+- wave: 9
+  type: normal
+  duration: 30
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w9_e1
+    type: e014_Blue_wrm
+    row: enemy_front
+    col: 0
+    internal: enemyWormBlue
+  - id: w9_e2
+    type: e014_Blue_wrm
+    row: enemy_front
+    col: 4
+    internal: enemyWormBlue
+  - id: w9_e3
+    type: e018_RailGun_sc
+    row: enemy_back
+    col: 0
+    internal: enemyRail
+  - id: w9_e4
+    type: e018_RailGun_sc
+    row: enemy_back
+    col: 4
+    internal: enemyRail
+  - id: w9_e5
+    type: e040_BitCache
+    row: enemy_back
+    col: 2
+    internal: enemyCacheRandom
+- wave: 10
+  type: normal
+  duration: 17
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w10_e1
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 1
+    internal: enemyChandelier
+  - id: w10_e2
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 3
+    internal: enemyChandelier
+  - id: w10_e3
+    type: e012_Black_tlsm
+    row: enemy_front
+    col: 0
+    internal: enemyTalismanBlack
+  - id: w10_e4
+    type: e012_Black_tlsm
+    row: enemy_front
+    col: 4
+    internal: enemyTalismanBlack
+  - id: w10_e5
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 2
+    internal: enemySignal
+- wave: 11
+  type: normal
+  duration: 23
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w11_e1
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 0
+    internal: enemyChandelier
+  - id: w11_e2
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 2
+    internal: enemyChandelier
+  - id: w11_e3
+    type: e023_Chandelier_mw
+    row: enemy_back
+    col: 4
+    internal: enemyChandelier
+  - id: w11_e4
+    type: e023_Chandelier_mw
+    row: enemy_front
+    col: 0
+    internal: enemyChandelier
+  - id: w11_e5
+    type: e023_Chandelier_mw
+    row: enemy_front
+    col: 4
+    internal: enemyChandelier
+  - id: w11_e6
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 1
+    internal: enemySignal
+  - id: w11_e7
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 3
+    internal: enemySignal
+- wave: 12
+  type: normal
+  duration: 11
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w12_e1
+    type: e018_RailGun_sc
+    row: enemy_front
+    col: 1
+    internal: enemyRail
+  - id: w12_e2
+    type: e018_RailGun_sc
+    row: enemy_front
+    col: 3
+    internal: enemyRail
+  - id: w12_e3
+    type: e018_RailGun_sc
+    row: enemy_front
+    col: 2
+    internal: enemyRail
+- wave: 13
+  type: normal
+  duration: 17
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w13_e1
+    type: e014_Blue_wrm
+    row: enemy_back
+    col: 1
+    internal: enemyWormBlue
+  - id: w13_e2
+    type: e014_Blue_wrm
+    row: enemy_back
+    col: 3
+    internal: enemyWormBlue
+  - id: w13_e3
+    type: e023_Chandelier_mw
+    row: enemy_front
+    col: 1
+    internal: enemyChandelier
+  - id: w13_e4
+    type: e012_Black_tlsm
+    row: enemy_front
+    col: 2
+    internal: enemyTalismanBlack
+  - id: w13_e5
+    type: e033_Daggers_ex
+    row: enemy_back
+    col: 2
+    internal: enemyDaggers
+- wave: 14
+  type: pre_boss
+  duration: 10
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w14_e1
+    type: CorruptedBit
+    row: enemy_front
+    col: 2
+    internal: bossWaystone
+    overwrite: true
+    countdown: 3
+- wave: 15
+  type: boss
+  duration: 10
+  segment: 2
+  ascension_difficulty: 2
+  enemies:
+  - id: w15_e1
+    type: e066_Note
+    row: enemy_front
+    col: 1
+    internal: bossB2Minion
+    overwrite: true
+  - id: w15_e2
+    type: e065_Remi_dark
+    row: enemy_front
+    col: 2
+    internal: bossB2
+    overwrite: true
+  - id: w15_e3
+    type: e066_Note
+    row: enemy_front
+    col: 3
+    internal: bossB2Minion
+    overwrite: true
+- wave: 16
+  type: normal
+  duration: 30
+  segment: 3
+  ascension_difficulty: 3
+  enemies:
+  - id: w16_e1
+    type: e026_Disruptor_sc
+    row: enemy_front
+    col: 1
+    internal: enemyDisruptor
+  - id: w16_e2
+    type: e026_Disruptor_sc
+    row: enemy_front
+    col: 3
+    internal: enemyDisruptor
+  - id: w16_e3
+    type: e022_Blue_ghst
+    row: enemy_front
+    col: 2
+    internal: enemyGhostBlue
+- wave: 17
+  type: normal
+  duration: 17
+  segment: 3
+  ascension_difficulty: 3
+  enemies:
+  - id: w17_e1
+    type: e019_Artillery_sc
+    row: enemy_back
+    col: 0
+    internal: enemyArtillery
+  - id: w17_e2
+    type: e019_Artillery_sc
+    row: enemy_back
+    col: 4
+    internal: enemyArtillery
+  - id: w17_e3
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 2
+    internal: enemyInterceptor
+  - id: w17_e4
+    type: e020_Interceptor_sc
+    row: enemy_back
+    col: 2
+    internal: enemyInterceptor
+  - id: w17_e5
+    type: e033_Daggers_ex
+    row: enemy_front
+    col: 0
+    internal: enemyDaggers
+- wave: 18
+  type: normal
+  duration: 23
+  segment: 3
+  ascension_difficulty: 3
+  enemies:
+  - id: w18_e1
+    type: e018_RailGun_sc
+    row: enemy_back
+    col: 0
+    internal: enemyRail
+  - id: w18_e2
+    type: e039_CryptCache
+    row: enemy_back
+    col: 2
+    internal: enemyCache
+  - id: w18_e3
+    type: e018_RailGun_sc
+    row: enemy_back
+    col: 4
+    internal: enemyRail
+  - id: w18_e4
+    type: e018_RailGun_sc
+    row: enemy_front
+    col: 0
+    internal: enemyRail
+  - id: w18_e5
+    type: e018_RailGun_sc
+    row: enemy_front
+    col: 4
+    internal: enemyRail
+  - id: w18_e6
+    type: e033_Daggers_ex
+    row: enemy_back
+    col: 1
+    internal: enemyDaggers
+  - id: w18_e7
+    type: e033_Daggers_ex
+    row: enemy_back
+    col: 3
+    internal: enemyDaggers
+- wave: 19
+  type: normal
+  duration: 14
+  segment: 3
+  ascension_difficulty: 3
+  enemies:
+  - id: w19_e1
+    type: e018_RailGun_sc
+    row: enemy_back
+    col: 1
+    internal: enemyRail
+  - id: w19_e2
+    type: e018_RailGun_sc
+    row: enemy_back
+    col: 3
+    internal: enemyRail
+  - id: w19_e3
+    type: e020_Interceptor_sc
+    row: enemy_front
+    col: 2
+    internal: enemyInterceptor
+  - id: w19_e4
+    type: e035_Trance_ex
+    row: enemy_back
+    col: 2
+    internal: enemySignal
+- wave: 20
+  type: pre_boss
+  duration: 10
+  segment: 3
+  ascension_difficulty: 3
+  enemies:
+  - id: w20_e1
+    type: CorruptedBit
+    row: enemy_front
+    col: 2
+    internal: bossWaystone
+    overwrite: true
+    countdown: 3
+- wave: 21
+  type: boss
+  duration: 10
+  segment: 3
+  ascension_difficulty: 3
+  enemies:
+  - id: w21_e1
+    type: e075_BlackThorns
+    row: enemy_front
+    col: 1
+    internal: bossB1Minion
+    overwrite: true
+  - id: w21_e2
+    type: e074_Demeter_dark
+    row: enemy_front
+    col: 2
+    internal: bossB1
+    overwrite: true
+strategic_stall:
+  enabled: false
+reward_config:
+  terminal:
+    win: 100.0
+    lose: -100.0
+  per_wave_clear: 10.0
+  boss_kill: 50.0
+  shaping:
+    enemy_damage_dealt: 0.2
+    enemy_killed: 3.0
+    boss_damage_dealt: 0.3
+    low_countdown_enemy_killed_bonus: 1.5
+  penalties:
+    excessive_turn_count: -0.05
+training_limits:
+  max_macro_actions_per_episode: null
+  max_turns_per_wave: 14
+  allow_undo_in_training: false
+  action_mask_required: true
+ai_notes:
+- 数据来自 QPWaveFarm 的 ASpawnController.spawnList。
+- '游戏 EBOARD_ROWS: FRONT=0, BACK=1；YAML 已翻转。'
+- duration 是 turnCountDuration，不是每张卡的 countdown。
+- 普通敌人不写 countdown；bossWaystone 映射为 CorruptedBit，固定 countdown=3。
+- 每段结构：小怪波 -> bossWaystone -> boss；infiniteReload 过渡波已跳过。
+- pass 1 的候选池在采集时不可读，pools_available=false；pass 2 的池子可读。

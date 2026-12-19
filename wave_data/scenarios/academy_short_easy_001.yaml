@@ -1,0 +1,365 @@
+scenario_id: CHECKMATE_SHORT_EASY_001
+name: "CHECKMATE Short Easy 001"
+deck: "CHECKMATE"
+difficulty: "easy"
+type: "short_tactical_training"
+source: "manual_from_screenshots_1_to_8_and_boss"
+
+description: >
+  短局基础战术训练关。该关不要求 AI 学会 CHECKMATE 长线核心养成流，
+  主要训练基础出牌顺序、棋子协同、被动堆数值、低倒计时敌人优先处理，
+  以及进入 Boss 前保持基本场面。
+
+grid:
+  columns: 5
+  enemy_rows:
+    - enemy_back
+    - enemy_front
+  coordinate_rule: >
+    col=0..4 from left to right from player view.
+    enemy_back is the upper enemy row.
+    enemy_front is the lower enemy row, closer to player.
+
+player_start:
+  hp: 16
+  max_hp: 16
+  deck_policy: "simulator_default_checkmate"
+  initial_hand_policy: "simulator_default"
+  shuffle_policy: "fixed_seed"
+  rng_seed: 20260618
+
+training_goal:
+  primary:
+    - "clear_all_waves"
+    - "defeat_boss"
+  secondary:
+    - "preserve_player_hp"
+    - "keep_friendly_units_alive_when_reasonable"
+    - "use_knight_bishop_rook_pawn_synergy"
+    - "avoid_wasting_actions"
+  not_required:
+    - "king_hold_long_term"
+    - "large_draw_cycle"
+    - "rook_repeated_damage_tank_loop"
+    - "bishop_extreme_heal_scaling"
+    - "full_checkmate_core_combo"
+
+enemy_catalog:
+  Compile:
+    display_name: "Compile"
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: "special_object"
+    notes: >
+      Used here for the early small compile package objects shown in screenshots 1 and 2.
+      If the simulator has a separate tutorial object ID for this card, map Compile to that ID.
+
+  Bug.mw:
+    display_name: "Bug.mw"
+    atk: 1
+    hp: 2
+    default_countdown: 6
+    category: "enemy"
+    notes: "Normal yellow bug enemy."
+
+  StrongBug.mw:
+    display_name: "StrongBug.mw"
+    atk: 2
+    hp: 3
+    default_countdown: 6
+    category: "enemy"
+    notes: "Stronger blue/green bug enemy."
+
+  SourceCache:
+    display_name: "SourceCache"
+    atk: 0
+    hp: 1
+    default_countdown: null
+    category: "buffer_object"
+    notes: >
+      Buffer object before boss. On spawn, it creates Compile drops.
+      Used as wave 9 at lower middle position.
+
+  Zyrite.z:
+    display_name: "Zyrite.z"
+    atk: 3
+    hp: 35
+    default_countdown: 2
+    category: "boss"
+    boss: true
+    notes: >
+      Boss body. Has manual actions in the real game.
+      Prefer official simulator behavior if available.
+
+  ZyriteFragment.z:
+    display_name: "ZyriteFragment.z"
+    atk: 3
+    hp: 2
+    default_countdown: 5
+    category: "boss_minion"
+    notes: >
+      Zyrite.z minion. Has defense/volatile behavior in the real game.
+      Prefer official simulator behavior if available.
+
+waves:
+  - wave: 1
+    source_image: "screenshot_1"
+    type: "normal"
+    enemies:
+      - id: "w1_e1"
+        type: "Compile"
+        row: "enemy_front"
+        col: 1
+      - id: "w1_e2"
+        type: "Compile"
+        row: "enemy_front"
+        col: 3
+
+  - wave: 2
+    source_image: "screenshot_2"
+    type: "normal"
+    notes: >
+      Screenshot still shows two Compile objects. Friendly pawns on field are not recorded here.
+    enemies:
+      - id: "w2_e1"
+        type: "Compile"
+        row: "enemy_front"
+        col: 1
+      - id: "w2_e2"
+        type: "Compile"
+        row: "enemy_front"
+        col: 3
+
+  - wave: 3
+    source_image: "screenshot_3"
+    type: "normal"
+    enemies:
+      - id: "w3_e1"
+        type: "Bug.mw"
+        row: "enemy_back"
+        col: 2
+        countdown: 5
+      - id: "w3_e2"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 1
+        countdown: 5
+      - id: "w3_e3"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 3
+        countdown: 6
+
+  - wave: 4
+    source_image: "screenshot_4"
+    type: "normal"
+    enemies:
+      - id: "w4_e1"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 1
+        countdown: 4
+      - id: "w4_e2"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 2
+        countdown: 5
+      - id: "w4_e3"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 3
+        countdown: 4
+
+  - wave: 5
+    source_image: "screenshot_5"
+    type: "normal"
+    enemies:
+      - id: "w5_e1"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 1
+        countdown: 7
+      - id: "w5_e2"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 3
+        countdown: 6
+
+  - wave: 6
+    source_image: "screenshot_6"
+    type: "normal"
+    enemies:
+      - id: "w6_e1"
+        type: "Bug.mw"
+        row: "enemy_back"
+        col: 2
+        countdown: 6
+      - id: "w6_e2"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 1
+        countdown: 6
+      - id: "w6_e3"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 3
+        countdown: 6
+
+  - wave: 7
+    source_image: "screenshot_7"
+    type: "normal"
+    enemies:
+      - id: "w7_e1"
+        type: "Bug.mw"
+        row: "enemy_back"
+        col: 2
+        countdown: 6
+      - id: "w7_e2"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 1
+        countdown: 6
+      - id: "w7_e3"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 2
+        countdown: 6
+      - id: "w7_e4"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 3
+        countdown: 7
+
+  - wave: 8
+    source_image: "screenshot_8"
+    type: "normal"
+    enemies:
+      - id: "w8_e1"
+        type: "Bug.mw"
+        row: "enemy_back"
+        col: 1
+        countdown: 6
+      - id: "w8_e2"
+        type: "StrongBug.mw"
+        row: "enemy_back"
+        col: 2
+        countdown: 6
+      - id: "w8_e3"
+        type: "Bug.mw"
+        row: "enemy_back"
+        col: 3
+        countdown: 6
+      - id: "w8_e4"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 1
+        countdown: 6
+      - id: "w8_e5"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 2
+        countdown: 7
+      - id: "w8_e6"
+        type: "Bug.mw"
+        row: "enemy_front"
+        col: 3
+        countdown: 7
+
+  - wave: 9
+    source_image: null
+    type: "buffer"
+    notes: >
+      Buffer wave. User confirmed SourceCache is at the lower middle position.
+      This means row=enemy_front, col=2 under the coordinate system used here.
+    enemies:
+      - id: "w9_e1"
+        type: "SourceCache"
+        row: "enemy_front"
+        col: 2
+
+  - wave: 10
+    source_image: "screenshot_10"
+    type: "boss"
+    boss_wave: true
+    enemies:
+      - id: "w10_e1"
+        type: "ZyriteFragment.z"
+        row: "enemy_front"
+        col: 1
+        countdown: 5
+      - id: "w10_boss"
+        type: "Zyrite.z"
+        row: "enemy_front"
+        col: 2
+        countdown: 2
+      - id: "w10_e2"
+        type: "ZyriteFragment.z"
+        row: "enemy_front"
+        col: 3
+        countdown: 5
+
+reward_config:
+  terminal:
+    win: 100.0
+    lose: -100.0
+
+  per_wave_clear: 10.0
+  boss_kill: 50.0
+
+  shaping:
+    enemy_damage_dealt: 0.20
+    enemy_killed: 3.00
+    boss_damage_dealt: 0.30
+    player_hp_preserved_per_wave: 0.50
+    friendly_unit_survives_wave: 0.30
+    low_countdown_enemy_killed_bonus: 1.50
+    useful_heal_or_block: 0.50
+
+  penalties:
+    player_damage_taken: -0.80
+    threat_increase: -0.30
+    friendly_unit_death: -0.20
+    wasted_action: -0.50
+    illegal_action: -5.00
+    low_countdown_enemy_left_alive: -0.50
+    excessive_turn_count: -0.05
+
+strategic_stall:
+  enabled: true
+  cleanup_state:
+    max_enemies: 1
+    allowed_enemy_types:
+      - "Compile"
+      - "SourceCache"
+    max_total_enemy_atk: 0
+    disallow_boss: true
+    disallow_countdown_leq: 1
+  wait_budget:
+    max_waits_per_wave: 3
+    reset_on_wave_clear: true
+  resource_condition:
+    require_draw_progress: true
+    max_turns_until_draw: 3
+  safety_condition:
+    max_alert_after_wait: 8
+    min_player_hp_after_predicted_damage: 1
+  penalty:
+    strategic_wait_cost: -0.05
+    bad_wait_base: -0.5
+    bad_wait_growth: 1.7
+    bad_wait_cap: -6.0
+
+training_limits:
+  max_macro_actions_per_episode: 180
+  max_turns_per_wave: 12
+  allow_undo_in_training: false
+  action_mask_required: true
+
+ai_notes:
+  - "This is a short tactical CHECKMATE training scenario."
+  - "Do not force the AI to learn the long king-hold draw-cycle core route here."
+  - "Prioritize basic tactical decisions: kill low-countdown enemies, deploy units, preserve HP, and build short-term board advantage."
+  - "Use official simulator enemy behavior whenever available. The enemy_catalog values are fallback data."
+  - "Wave 9 SourceCache is placed at lower middle: row=enemy_front, col=2."
+  - "Friendly chess pieces visible in screenshots are not part of enemy layout and should be generated by AI actions during simulation."
