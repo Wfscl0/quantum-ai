@@ -3,6 +3,12 @@
 本文只整理**本仓库实际包含的 Python 模拟器和 C++ 求解器**。训练代码、路线价值
 模型、RL、MCTS 等不在范围内。
 
+A4 相关的 2026-12-20 native 解包数据（A0–A4 group 映射、Mine 结论、7 个完整
+候选池、Boss 卡全集）单独记录在
+[A4_CANDIDATE_POOLS.md](A4_CANDIDATE_POOLS.md)。当前 `a4_generation.py` 仍使用
+更早的 empirical aggregated sector/route tables，本文和该数据文档都不改变
+`repro/true_a4` 的 43/50 checkpoint。
+
 ## 1. Python 模拟器
 
 ### 1.1 确定性规则引擎

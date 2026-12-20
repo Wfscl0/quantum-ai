@@ -1,0 +1,411 @@
+{
+  "source": "Quantum Protocol AInfiniteSpawnChoices native group pools; extracted 2026-12-20 from game process memory; boss_cards separately from unpacked DT_EnemyBosses",
+  "groups": [
+    {
+      "group": 0,
+      "enemies0": [
+        "enemyBug",
+        "enemyWeakWall",
+        "enemyStrongBug",
+        "enemyWormBlue",
+        "enemyWormRed",
+        "enemyVirusBlue",
+        "enemyArtillery"
+      ],
+      "enemies1": [
+        "enemyRail",
+        "enemyMine",
+        "enemyInterceptor",
+        "enemyGhostRed",
+        "enemyTalismanBlack",
+        "enemyGhostBlue",
+        "enemyChandelier"
+      ],
+      "enemies2": []
+    },
+    {
+      "group": 1,
+      "enemies0": [
+        "enemyBug",
+        "enemyWeakWall",
+        "enemyStrongBug",
+        "enemyWormBlue",
+        "enemyWormRed",
+        "enemyVirusBlue",
+        "enemyArtillery"
+      ],
+      "enemies1": [
+        "enemyRail",
+        "enemyMine",
+        "enemyInterceptor",
+        "enemyGhostRed",
+        "enemyTalismanBlack",
+        "enemyGhostBlue",
+        "enemyChandelier"
+      ],
+      "enemies2": [
+        "enemyMiasma",
+        "enemySignal"
+      ]
+    },
+    {
+      "group": 2,
+      "enemies0": [
+        "enemyStrongBug",
+        "enemyWormBlue",
+        "enemyWormRed",
+        "enemyVirusBlue",
+        "enemyArtillery",
+        "enemyGhostRed",
+        "enemyRail",
+        "enemyChandelier"
+      ],
+      "enemies1": [
+        "enemyRail",
+        "enemyMine",
+        "enemyInterceptor",
+        "enemyGuardian",
+        "enemyTalismanBlack",
+        "enemyGhostBlue",
+        "enemyChandelier",
+        "enemyBlackVirus",
+        "enemyTalismanWhite"
+      ],
+      "enemies2": [
+        "enemyMiasma",
+        "enemySignal",
+        "enemyDaggers"
+      ]
+    },
+    {
+      "group": 3,
+      "enemies0": [
+        "enemyGuardian",
+        "enemyWormBlue",
+        "enemyWormRed",
+        "enemyVirusBlue",
+        "enemyArtillery",
+        "enemyGhostRed",
+        "enemyRail",
+        "enemyChandelier",
+        "enemyDisruptor",
+        "enemyBlackVirus"
+      ],
+      "enemies1": [
+        "enemyRail",
+        "enemyMine",
+        "enemyInterceptor",
+        "enemyGuardian",
+        "enemyTalismanBlack",
+        "enemyGhostBlue",
+        "enemyChandelier",
+        "enemyBlackVirus",
+        "enemyTalismanWhite"
+      ],
+      "enemies2": [
+        "enemyMiasma",
+        "enemySignal",
+        "enemyDaggers"
+      ]
+    },
+    {
+      "group": 4,
+      "enemies0": [
+        "enemyGuardian",
+        "enemyWormBlue",
+        "enemyWormRed",
+        "enemyVirusBlue",
+        "enemyArtillery",
+        "enemyGhostRed",
+        "enemyRail",
+        "enemyChandelier",
+        "enemyDisruptor",
+        "enemyBlackVirus"
+      ],
+      "enemies1": [
+        "enemyInterceptor",
+        "enemyPathogen",
+        "enemyDisruptor",
+        "enemyBlackVirus",
+        "enemyTalismanWhite",
+        "enemyPredator"
+      ],
+      "enemies2": [
+        "enemyMiasma",
+        "enemySignal",
+        "enemyDaggers"
+      ]
+    },
+    {
+      "group": 5,
+      "enemies0": [
+        "enemyPredator",
+        "enemyBlackVirus",
+        "enemyDisruptor",
+        "enemyPathogen",
+        "enemyVirusBlue"
+      ],
+      "enemies1": [
+        "enemyInterceptor",
+        "enemyPathogen",
+        "enemyDisruptor",
+        "enemyBlackVirus",
+        "enemyTalismanWhite",
+        "enemyPredator"
+      ],
+      "enemies2": [
+        "enemyCollapse",
+        "enemySignal"
+      ]
+    },
+    {
+      "group": 6,
+      "enemies0": [
+        "enemyZombie",
+        "enemyPredator",
+        "enemyDisruptor",
+        "enemyPathogen",
+        "enemyInterceptor"
+      ],
+      "enemies1": [
+        "enemyVenom",
+        "enemyPathogen",
+        "enemyZombie",
+        "enemyBlackVirus",
+        "enemyPredator"
+      ],
+      "enemies2": [
+        "enemyObserver",
+        "enemySignal"
+      ]
+    }
+  ],
+  "locations": [
+    "neskara",
+    "Quantum",
+    "mirror",
+    "harbor",
+    "anchor",
+    "comet",
+    "comet2",
+    "comet3",
+    "stage",
+    "stage2",
+    "astrika",
+    "academy"
+  ],
+  "ascension_groups": {
+    "A0": [
+      0,
+      1,
+      2
+    ],
+    "A1": [
+      1,
+      2,
+      3
+    ],
+    "A2": [
+      2,
+      3,
+      4
+    ],
+    "A3": [
+      3,
+      4,
+      5
+    ],
+    "A4": [
+      4,
+      5,
+      6
+    ]
+  },
+  "display_names": {
+    "enemyBug": "Bug.mw",
+    "enemyWeakWall": "Firewall.sc",
+    "enemyStrongBug": "StrongBug.mw",
+    "enemyWormBlue": "Blue.wrm",
+    "enemyWormRed": "Red.wrm",
+    "enemyVirusBlue": "Blue.virus",
+    "enemyArtillery": "Artillery.sc",
+    "enemyRail": "RailGun.sc",
+    "enemyMine": "Mine.sc",
+    "enemyInterceptor": "Interceptor.sc",
+    "enemyGhostRed": "Red.ghst",
+    "enemyTalismanBlack": "Black.tlsm",
+    "enemyGhostBlue": "Blue.ghst",
+    "enemyChandelier": "Chandelier.mw",
+    "enemyMiasma": "Miasma.ex",
+    "enemySignal": "Trance.ex",
+    "enemyDaggers": "Daggers.ex",
+    "enemyGuardian": "Guardian.sc",
+    "enemyBlackVirus": "Black.virus",
+    "enemyTalismanWhite": "White.tlsm",
+    "enemyDisruptor": "Disruptor.sc",
+    "enemyPathogen": "Pathogen.mw",
+    "enemyPredator": "Predator.sc",
+    "enemyCollapse": "Guillotine.ex",
+    "enemyZombie": "Zombie.mw",
+    "enemyVenom": "Venom.mw",
+    "enemyObserver": "Observer.sc"
+  },
+  "notes": [
+    "Mine (enemyMine) is present in groups 0,1,2,3 enemies1 candidate pools; groups 4,5,6 have no enemyMine.",
+    "A4 uses groups 4,5,6; therefore Mine cannot appear in A4.",
+    "groups 0..6 are currentGroupIndex values; A0..A4 each use three consecutive groups starting at the ascension level.",
+    "Boss candidate pools: AInfiniteSpawnChoices +0x250 is runtime-filled and empty at the main menu; this file does not use YAML or sample-derived boss tables. boss_cards is the unpacked DT_EnemyBosses BOSS-card list."
+  ],
+  "boss_cards": [
+    {
+      "tag": "boss1",
+      "display_name": "Zyrite.z",
+      "card_set_number": "0",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "boss2",
+      "display_name": "Zlime.z",
+      "card_set_number": "2",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "boss3",
+      "display_name": "Zarakuri.z",
+      "card_set_number": "4",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "boss4",
+      "display_name": "Zeaper.z",
+      "card_set_number": "5",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "boss5",
+      "display_name": "Zirus.z",
+      "card_set_number": "8",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "omegaboss",
+      "display_name": "Zira.z",
+      "card_set_number": "13",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "omegacore",
+      "display_name": "VoidSpike.z",
+      "card_set_number": "14",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "omegabossUnstable",
+      "display_name": "Zira.z",
+      "card_set_number": "15",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "bossComet1",
+      "display_name": "Zira.z",
+      "card_set_number": "16",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossComet2",
+      "display_name": "Zira.z",
+      "card_set_number": "18",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossComet3",
+      "display_name": "Zira.z",
+      "card_set_number": "19",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossCometDefeat",
+      "display_name": "Zira.z",
+      "card_set_number": "22",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossB2",
+      "display_name": "Remi.dark",
+      "card_set_number": "23",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "bossB4",
+      "display_name": "Plasma.dark",
+      "card_set_number": "25",
+      "card_sort_set_index": "0"
+    },
+    {
+      "tag": "bossB3",
+      "display_name": "MasterKobo.dark",
+      "card_set_number": "27",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossB1",
+      "display_name": "Demeter.dark",
+      "card_set_number": "32",
+      "card_sort_set_index": "14"
+    },
+    {
+      "tag": "bossB5",
+      "display_name": "Persephone.dark",
+      "card_set_number": "34",
+      "card_sort_set_index": "14"
+    },
+    {
+      "tag": "bossB6",
+      "display_name": "Griffin.dark",
+      "card_set_number": "36",
+      "card_sort_set_index": "14"
+    },
+    {
+      "tag": "bossB7",
+      "display_name": "Lorado.dark",
+      "card_set_number": "39",
+      "card_sort_set_index": "14"
+    },
+    {
+      "tag": "bossB8",
+      "display_name": "Amaterasu.dark",
+      "card_set_number": "43",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossB9",
+      "display_name": "Tsukuyomi.dark",
+      "card_set_number": "43",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossB10",
+      "display_name": "Decima.dark",
+      "card_set_number": "43",
+      "card_sort_set_index": "15"
+    },
+    {
+      "tag": "bossMahou",
+      "display_name": "TrialsOfHeart.x",
+      "card_set_number": "6",
+      "card_sort_set_index": "0"
+    }
+  ],
+  "boss_cards_source": "DT_EnemyBosses rows with usageType=ECARD_USAGE_TYPE::BOSS; tag contains Minion excluded; unpacked DataTable, no YAML/samples",
+  "generation": {
+    "enemy_pick_counts": [
+      4,
+      3,
+      2
+    ],
+    "enemy_pick_method": "uniform random without replacement; shuffle pool then take N (native getRandomInfiniteSpawnerSetting, helper sub_...63d900)",
+    "num_waves": 5,
+    "boss_selection": "one random entry from the runtime boss-candidate array at AInfiniteSpawnChoices +0x250; that array is empty in the main-menu-spawned actor, so the static extraction does not contain per-group boss pools",
+    "note": "enemies0/1/2 counts are 4/3/2; empty pools yield no entries"
+  }
+}

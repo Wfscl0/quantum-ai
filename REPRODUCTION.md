@@ -151,7 +151,12 @@ python repro/true_a4/run_true_a4_eval.py `
 - 路线价值模型的训练/推理复现（路线模型权重未包含）；
 - 一个干净的最终验收集（这套 50 图已经参与过观察和诊断）；
 - 90% / oracle 95% 目标的达成证明。目标仍未达到；
-- 单一无外部选择器、完全端到端的通用智能体成绩。
+- 单一无外部选择器、完全端到端的通用智能体成绩；
+- **游戏原生 7 个 group 候选池的精确分布**：本仓库的 A4 生成器早于
+  2026-12-20 的 native 解包，仍使用 empirical aggregated sector/route tables。
+  精确的 group 映射、Mine 结论和 Boss 卡池见
+  [docs/A4_CANDIDATE_POOLS.md](docs/A4_CANDIDATE_POOLS.md)；该文档不改变本
+  checkpoint 的结果，也不能用来声称本 checkpoint 来自精确游戏分布。
 
 ## 5. C++ 求解器本身包含什么
 
