@@ -1,5 +1,4 @@
 {
-  "source": "Quantum Protocol AInfiniteSpawnChoices native group pools; extracted 2026-12-20 from game process memory; boss_cards separately from unpacked DT_EnemyBosses",
   "groups": [
     {
       "group": 0,
@@ -250,12 +249,17 @@
     "enemyVenom": "Venom.mw",
     "enemyObserver": "Observer.sc"
   },
-  "notes": [
-    "Mine (enemyMine) is present in groups 0,1,2,3 enemies1 candidate pools; groups 4,5,6 have no enemyMine.",
-    "A4 uses groups 4,5,6; therefore Mine cannot appear in A4.",
-    "groups 0..6 are currentGroupIndex values; A0..A4 each use three consecutive groups starting at the ascension level.",
-    "Boss candidate pools: AInfiniteSpawnChoices +0x250 is runtime-filled and empty at the main menu; this file does not use YAML or sample-derived boss tables. boss_cards is the unpacked DT_EnemyBosses BOSS-card list."
-  ],
+  "generation": {
+    "enemy_pick_counts": [
+      4,
+      3,
+      2
+    ],
+    "enemy_pick_method": "uniform random without replacement; shuffle pool then take N",
+    "num_waves": 5,
+    "boss_selection": "one random entry from the boss candidate pool",
+    "note": "enemies0/1/2 counts are 4/3/2; empty pools yield no entries"
+  },
   "boss_cards": [
     {
       "tag": "boss1",
@@ -395,17 +399,5 @@
       "card_set_number": "6",
       "card_sort_set_index": "0"
     }
-  ],
-  "boss_cards_source": "DT_EnemyBosses rows with usageType=ECARD_USAGE_TYPE::BOSS; tag contains Minion excluded; unpacked DataTable, no YAML/samples",
-  "generation": {
-    "enemy_pick_counts": [
-      4,
-      3,
-      2
-    ],
-    "enemy_pick_method": "uniform random without replacement; shuffle pool then take N (native getRandomInfiniteSpawnerSetting, helper sub_...63d900)",
-    "num_waves": 5,
-    "boss_selection": "one random entry from the runtime boss-candidate array at AInfiniteSpawnChoices +0x250; that array is empty in the main-menu-spawned actor, so the static extraction does not contain per-group boss pools",
-    "note": "enemies0/1/2 counts are 4/3/2; empty pools yield no entries"
-  }
+  ]
 }

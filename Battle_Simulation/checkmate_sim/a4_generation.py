@@ -187,8 +187,6 @@ A4_POOL_SIZES: tuple[int, int, int] = (4, 3, 2)  # (enemies0, enemies1, enemies2
 
 # Empirical weighted Tier 1 (enemies0), Tier 2 (enemies1), Tier 3 (enemies2) monster pools
 # observed directly in Ascension 4 ASpawnController.settings (36 pool-readable dumps).
-# NOTE: these are older aggregated sector pools used by the frozen 43/50 checkpoint;
-# the exact native 7-group pools (2026-12-20) are documented in docs/A4_CANDIDATE_POOLS.md.
 A4_SECTOR_TIER_POOLS: dict[int, dict[int, tuple[tuple[str, float], ...]]] = {
     1: {
         1: (

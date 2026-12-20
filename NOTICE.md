@@ -7,7 +7,7 @@ or endorsed by the developer or publisher of *Quantum Protocol*.
 and other game content are the property of their respective rights holders.
 This repository contains only the minimal derived data needed to run the
 simulator and its tests (an enemy stat CSV, canonical scenario YAML files, and
-an A4 native candidate-pool JSON). It does not contain game binaries, images,
+an A4 candidate-pool JSON). It does not contain game binaries, images,
 audio, extracted DataTables or raw runtime dumps. The removed game-specific
 material remains subject to its original rights.
 

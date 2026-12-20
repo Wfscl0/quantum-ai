@@ -37,7 +37,7 @@ Battle_Simulation/
   repro/true_a4/          真实 A4 50 图 checkpoint 的复现入口
 enemy_data/               最小敌人数值表
 wave_data/scenarios/      12 个 canonical 场景 YAML
-docs/                     算法/文献说明、A4 候选池解包数据
+docs/                     算法/文献说明、A4 候选池数据
 ```
 
 ## 快速开始
@@ -83,7 +83,7 @@ python scripts/cpp_search_demo.py --benchmark
 ## 算法与文献
 
 - [C++ 求解器算法说明与参考文献](docs/ALGORITHMS_AND_REFERENCES.md)
-- [A4 候选池：A0–A4 group 映射、Mine、Boss 卡池](docs/A4_CANDIDATE_POOLS.md)
+- [A0–A4 候选池：group 映射、候选池与 Boss 卡池](docs/A4_CANDIDATE_POOLS.md)
 - [Python 模拟器 API](Battle_Simulation/README.md)
 - [场景 YAML 格式](wave_data/scenarios/README.md)
 
@@ -91,8 +91,8 @@ python scripts/cpp_search_demo.py --benchmark
 
 Quantum Protocol 的游戏内容、卡牌/敌人/波次名称及相关文本归其各自权利人
 所有。本仓库是非官方研究项目，只保留运行模拟器和测试所必需的最小派生数据
-（敌人统计 CSV、场景 YAML，以及 2026-12-20 解包的 A4 候选池数据）；不包含
-游戏图像、音频或原始解包文件。详见 [NOTICE.md](NOTICE.md)。
+（敌人统计 CSV、场景 YAML，以及 A4 候选池数据）；不包含游戏图像、音频或
+原始解包文件。详见 [NOTICE.md](NOTICE.md)。
 
 ## License
 

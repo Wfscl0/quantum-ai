@@ -19,10 +19,7 @@ simulator and the C++ solver:
 | `academy_short_easy_001.yaml` | 10 | Zyrite.z + 2 fragments |
 
 `ascension_pools.csv` records the A4 sector/route pools; `mapping_internal_to_official.csv`
-maps internal card names to official enemy IDs. The 2026-12-20 native extraction of
-the game's exact A0-A4 group candidate pools, Mine mapping and Boss card list is in
-[docs/A4_CANDIDATE_POOLS.md](../../docs/A4_CANDIDATE_POOLS.md); it is reference data,
-not an input to the canonical YAML files or the frozen 43/50 checkpoint.
+maps internal card names to official enemy IDs.
 
 Format notes:
 

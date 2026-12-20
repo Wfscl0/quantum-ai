@@ -42,13 +42,6 @@ Key properties:
 - Python-side reference search: wave enumeration, global beam search and route
   search.
 
-The A4 generator in this snapshot retains the earlier empirical sector/route
-tables used by the frozen 43/50 checkpoint. The later 2026-12-20 extraction of the
-game's exact 7-group candidate pools (including the A0-A4 group mapping and Mine
-conclusion) is documented in [docs/A4_CANDIDATE_POOLS.md](../docs/A4_CANDIDATE_POOLS.md);
-it is reference data and does not retroactively change this snapshot's generator
-or checkpoint.
-
 ## C++ solver
 
 The C++17 implementation lives in [`cpp_core/`](cpp_core/):
