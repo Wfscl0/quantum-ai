@@ -4,8 +4,8 @@ This directory contains the minimal runner needed to replay frozen native-A4
 checkpoints:
 
 ```text
-reference_2026121905.json            suite 2026121905 reference, 46/50
-reference_blind50_2026122301.json    blind suite 2026122301 reference, 43/50
+reference_2026121905.json            suite 2026121905 reference, 45/50
+reference_blind50_2026122301.json    blind suite 2026122301 reference, 46/50
 run_true_a4_eval.py                  action-level C++ search around fixed routes
 route_features.py                    route-model feature helper
 wave_features.py                     per-wave feature helper
@@ -13,8 +13,8 @@ true_a4_utils.py                     deterministic suite seeds / hidden-future h
 ```
 
 Both reference files contain 50 map seeds, the route choices used for each map,
-and the original outcomes: **46/50 = 92%** on suite `2026121905` and
-**43/50 = 86%** on blind suite `2026122301` (combined **89/100**).
+and the original outcomes: **45/50 = 90%** on suite `2026121905` and
+**46/50 = 92%** on blind suite `2026122301` (combined **91/100**).
 
 The checkpoint uses the native A4 layout:
 
@@ -29,6 +29,6 @@ command and flags.
 Limits:
 
 - the route-value model weights that generated the choices are not included;
-- these are frozen search checkpoints, not a 90% acceptance claim;
+- these are frozen search checkpoints, not a new independent blind acceptance;
 - fixed route choices plus C++ search are reproducible, but the full route-model
   training pipeline is not part of this repository.

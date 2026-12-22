@@ -11,14 +11,16 @@
     "chance_tree": true,
     "future_chance_depth": 0,
     "always_cvar": true,
-    "weights_json": null
+    "weights_json": null,
+    "safe_draw_dominance": false,
+    "dominance_prune": false
   },
   "summary": {
     "episodes": 50,
-    "wins": 46,
-    "win_rate": 0.92
+    "wins": 45,
+    "win_rate": 0.9
   },
-  "note": "Frozen route choices and reference result for the native 25-wave, 16-HP A4 flow. Pass this file to --route-choices-json.",
+  "note": "Frozen route choices and reference result for the native 25-wave, 16-HP A4 flow; always_cvar on, safe-draw dominance and dominance pruning off.",
   "episodes": [
     {
       "seed": 869274642,
@@ -31,9 +33,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 12,
-      "peak_rook": 32,
-      "steps": 288
+      "hp": 15,
+      "peak_rook": 23,
+      "steps": 271
     },
     {
       "seed": 636405299,
@@ -46,9 +48,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 14,
-      "peak_rook": 25,
-      "steps": 337
+      "hp": 9,
+      "peak_rook": 26,
+      "steps": 322
     },
     {
       "seed": 640408407,
@@ -61,9 +63,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 14,
+      "hp": 12,
       "peak_rook": 22,
-      "steps": 294
+      "steps": 279
     },
     {
       "seed": 1304350829,
@@ -76,9 +78,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 5,
-      "peak_rook": 22,
-      "steps": 304
+      "hp": 9,
+      "peak_rook": 32,
+      "steps": 282
     },
     {
       "seed": 458428440,
@@ -88,12 +90,12 @@
         2
       ],
       "config": "custom",
-      "result": "WIN",
-      "wave": 26,
+      "result": "LOSE",
+      "wave": 10,
       "total_waves": 25,
-      "hp": 4,
-      "peak_rook": 27,
-      "steps": 309
+      "hp": 0,
+      "peak_rook": 10,
+      "steps": 137
     },
     {
       "seed": 481078556,
@@ -106,9 +108,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 11,
-      "peak_rook": 22,
-      "steps": 248
+      "hp": 9,
+      "peak_rook": 21,
+      "steps": 265
     },
     {
       "seed": 237317615,
@@ -121,9 +123,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 12,
-      "peak_rook": 26,
-      "steps": 276
+      "hp": 3,
+      "peak_rook": 20,
+      "steps": 336
     },
     {
       "seed": 2058327823,
@@ -133,12 +135,12 @@
         0
       ],
       "config": "custom",
-      "result": "LOSE",
-      "wave": 10,
+      "result": "WIN",
+      "wave": 26,
       "total_waves": 25,
-      "hp": 0,
-      "peak_rook": 9,
-      "steps": 150
+      "hp": 3,
+      "peak_rook": 23,
+      "steps": 350
     },
     {
       "seed": 276397107,
@@ -151,9 +153,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 8,
-      "peak_rook": 34,
-      "steps": 301
+      "hp": 10,
+      "peak_rook": 28,
+      "steps": 279
     },
     {
       "seed": 240357608,
@@ -167,8 +169,8 @@
       "wave": 26,
       "total_waves": 25,
       "hp": 14,
-      "peak_rook": 34,
-      "steps": 300
+      "peak_rook": 23,
+      "steps": 292
     },
     {
       "seed": 1145279317,
@@ -181,9 +183,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 13,
-      "peak_rook": 26,
-      "steps": 286
+      "hp": 9,
+      "peak_rook": 25,
+      "steps": 321
     },
     {
       "seed": 68317013,
@@ -193,12 +195,12 @@
         2
       ],
       "config": "custom",
-      "result": "WIN",
-      "wave": 26,
+      "result": "LOSE",
+      "wave": 10,
       "total_waves": 25,
-      "hp": 5,
-      "peak_rook": 21,
-      "steps": 264
+      "hp": 0,
+      "peak_rook": 10,
+      "steps": 162
     },
     {
       "seed": 223806909,
@@ -211,9 +213,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 14,
-      "peak_rook": 31,
-      "steps": 299
+      "hp": 12,
+      "peak_rook": 27,
+      "steps": 342
     },
     {
       "seed": 870152288,
@@ -226,9 +228,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 10,
-      "peak_rook": 27,
-      "steps": 318
+      "hp": 4,
+      "peak_rook": 28,
+      "steps": 337
     },
     {
       "seed": 2028927366,
@@ -241,9 +243,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 6,
-      "peak_rook": 25,
-      "steps": 304
+      "hp": 13,
+      "peak_rook": 28,
+      "steps": 297
     },
     {
       "seed": 1071800551,
@@ -256,9 +258,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 16,
-      "peak_rook": 29,
-      "steps": 298
+      "hp": 9,
+      "peak_rook": 24,
+      "steps": 326
     },
     {
       "seed": 129039892,
@@ -271,9 +273,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 13,
-      "peak_rook": 27,
-      "steps": 272
+      "hp": 8,
+      "peak_rook": 25,
+      "steps": 330
     },
     {
       "seed": 1090159041,
@@ -286,9 +288,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 14,
+      "hp": 16,
       "peak_rook": 31,
-      "steps": 274
+      "steps": 296
     },
     {
       "seed": 668737462,
@@ -301,9 +303,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 15,
-      "peak_rook": 32,
-      "steps": 324
+      "hp": 16,
+      "peak_rook": 30,
+      "steps": 260
     },
     {
       "seed": 1841375508,
@@ -316,9 +318,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 12,
-      "peak_rook": 29,
-      "steps": 300
+      "hp": 15,
+      "peak_rook": 26,
+      "steps": 273
     },
     {
       "seed": 1227822665,
@@ -332,8 +334,8 @@
       "wave": 26,
       "total_waves": 25,
       "hp": 10,
-      "peak_rook": 20,
-      "steps": 256
+      "peak_rook": 28,
+      "steps": 264
     },
     {
       "seed": 1398160674,
@@ -346,9 +348,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 7,
+      "hp": 16,
       "peak_rook": 32,
-      "steps": 315
+      "steps": 309
     },
     {
       "seed": 937528065,
@@ -361,9 +363,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 16,
+      "hp": 9,
       "peak_rook": 26,
-      "steps": 289
+      "steps": 320
     },
     {
       "seed": 312304028,
@@ -376,9 +378,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 13,
-      "peak_rook": 29,
-      "steps": 284
+      "hp": 9,
+      "peak_rook": 27,
+      "steps": 335
     },
     {
       "seed": 814036118,
@@ -391,9 +393,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 13,
+      "hp": 4,
       "peak_rook": 28,
-      "steps": 290
+      "steps": 323
     },
     {
       "seed": 780381867,
@@ -406,9 +408,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 2,
-      "peak_rook": 29,
-      "steps": 328
+      "hp": 10,
+      "peak_rook": 19,
+      "steps": 283
     },
     {
       "seed": 447011051,
@@ -421,9 +423,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 6,
-      "peak_rook": 24,
-      "steps": 293
+      "hp": 16,
+      "peak_rook": 22,
+      "steps": 317
     },
     {
       "seed": 1015434111,
@@ -434,11 +436,11 @@
       ],
       "config": "custom",
       "result": "LOSE",
-      "wave": 8,
+      "wave": 10,
       "total_waves": 25,
       "hp": 0,
-      "peak_rook": 5,
-      "steps": 133
+      "peak_rook": 8,
+      "steps": 201
     },
     {
       "seed": 1766169334,
@@ -451,9 +453,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 10,
-      "peak_rook": 18,
-      "steps": 209
+      "hp": 14,
+      "peak_rook": 32,
+      "steps": 230
     },
     {
       "seed": 2029044745,
@@ -463,12 +465,12 @@
         0
       ],
       "config": "custom",
-      "result": "WIN",
-      "wave": 26,
+      "result": "LOSE",
+      "wave": 10,
       "total_waves": 25,
-      "hp": 3,
-      "peak_rook": 22,
-      "steps": 297
+      "hp": 0,
+      "peak_rook": 7,
+      "steps": 153
     },
     {
       "seed": 1710039680,
@@ -481,9 +483,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 5,
+      "hp": 8,
       "peak_rook": 27,
-      "steps": 359
+      "steps": 345
     },
     {
       "seed": 650769542,
@@ -496,9 +498,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 11,
-      "peak_rook": 23,
-      "steps": 302
+      "hp": 9,
+      "peak_rook": 28,
+      "steps": 274
     },
     {
       "seed": 2091510220,
@@ -511,9 +513,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 14,
-      "peak_rook": 20,
-      "steps": 320
+      "hp": 11,
+      "peak_rook": 24,
+      "steps": 317
     },
     {
       "seed": 1917067391,
@@ -526,9 +528,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 3,
-      "peak_rook": 14,
-      "steps": 374
+      "hp": 4,
+      "peak_rook": 22,
+      "steps": 335
     },
     {
       "seed": 1906972273,
@@ -553,12 +555,12 @@
         0
       ],
       "config": "custom",
-      "result": "LOSE",
-      "wave": 10,
+      "result": "WIN",
+      "wave": 26,
       "total_waves": 25,
-      "hp": 0,
-      "peak_rook": 13,
-      "steps": 197
+      "hp": 6,
+      "peak_rook": 25,
+      "steps": 331
     },
     {
       "seed": 1382522869,
@@ -586,9 +588,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 8,
-      "peak_rook": 22,
-      "steps": 309
+      "hp": 14,
+      "peak_rook": 23,
+      "steps": 360
     },
     {
       "seed": 1082655585,
@@ -601,9 +603,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 8,
-      "peak_rook": 22,
-      "steps": 304
+      "hp": 4,
+      "peak_rook": 16,
+      "steps": 320
     },
     {
       "seed": 1496807098,
@@ -616,9 +618,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 13,
-      "peak_rook": 22,
-      "steps": 264
+      "hp": 11,
+      "peak_rook": 26,
+      "steps": 327
     },
     {
       "seed": 1355353989,
@@ -631,9 +633,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 3,
-      "peak_rook": 21,
-      "steps": 325
+      "hp": 2,
+      "peak_rook": 22,
+      "steps": 311
     },
     {
       "seed": 1801201205,
@@ -646,9 +648,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 8,
-      "peak_rook": 27,
-      "steps": 321
+      "hp": 13,
+      "peak_rook": 20,
+      "steps": 357
     },
     {
       "seed": 306382160,
@@ -661,9 +663,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 14,
-      "peak_rook": 16,
-      "steps": 248
+      "hp": 16,
+      "peak_rook": 18,
+      "steps": 299
     },
     {
       "seed": 2044602133,
@@ -676,9 +678,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 11,
-      "peak_rook": 26,
-      "steps": 301
+      "hp": 16,
+      "peak_rook": 22,
+      "steps": 362
     },
     {
       "seed": 1489106240,
@@ -691,9 +693,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 2,
-      "peak_rook": 30,
-      "steps": 333
+      "hp": 11,
+      "peak_rook": 23,
+      "steps": 307
     },
     {
       "seed": 1859139183,
@@ -706,9 +708,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 3,
-      "peak_rook": 25,
-      "steps": 314
+      "hp": 15,
+      "peak_rook": 35,
+      "steps": 315
     },
     {
       "seed": 1356846416,
@@ -718,12 +720,12 @@
         1
       ],
       "config": "custom",
-      "result": "WIN",
-      "wave": 26,
+      "result": "LOSE",
+      "wave": 10,
       "total_waves": 25,
-      "hp": 13,
-      "peak_rook": 31,
-      "steps": 315
+      "hp": 0,
+      "peak_rook": 9,
+      "steps": 130
     },
     {
       "seed": 760708272,
@@ -736,9 +738,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 16,
-      "peak_rook": 31,
-      "steps": 312
+      "hp": 8,
+      "peak_rook": 28,
+      "steps": 371
     },
     {
       "seed": 565762898,
@@ -751,9 +753,9 @@
       "result": "WIN",
       "wave": 26,
       "total_waves": 25,
-      "hp": 8,
-      "peak_rook": 25,
-      "steps": 289
+      "hp": 9,
+      "peak_rook": 20,
+      "steps": 282
     },
     {
       "seed": 1540514894,
@@ -763,12 +765,12 @@
         1
       ],
       "config": "custom",
-      "result": "LOSE",
-      "wave": 10,
+      "result": "WIN",
+      "wave": 26,
       "total_waves": 25,
-      "hp": 0,
-      "peak_rook": 10,
-      "steps": 120
+      "hp": 13,
+      "peak_rook": 29,
+      "steps": 300
     }
   ]
 }

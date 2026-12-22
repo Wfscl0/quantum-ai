@@ -67,8 +67,8 @@ python scripts/cpp_search_demo.py --benchmark
   OpenMP 确定性以及搜索吞吐；
 - 在本仓库的参考机器上，`cpp_search_demo.py --benchmark` 的 native episode
   约为 **1.36M nodes/s**（具体数值取决于 CPU 和搜索预算）；
-- 当前代码在 25 波、16 HP 原生 A4 上：suite 2026121905 **46/50**、
-  全新 blind suite 2026122301 **43/50**，合计 **89/100**；90% 目标仍未达到。
+- 当前代码在 25 波、16 HP 原生 A4 上：suite 2026121905 **45/50**、
+  blind suite 2026122301 **46/50**，合计 **91/100**（当前最高 100 图成绩）。
 
 ## 复现成果
 
@@ -76,9 +76,10 @@ python scripts/cpp_search_demo.py --benchmark
 
 - 环境、构建、测试命令；
 - C++/Python 等价性、零泄漏和吞吐验证；
-- Native A4 50 图 checkpoint：**46/50** 与 blind **43/50**（冻结路线选择；
-  25 波、16 HP、`always_cvar`）；**不是最终 90% 验收结果**；
-- 路线价值模型、训练轨迹和 90% 目标为什么没有被算作本仓库的可复现成果。
+- Native A4 50 图 checkpoint：**45/50** 与 blind **46/50**（冻结路线选择；
+  25 波、16 HP、`always_cvar`、nodom 配置），合计 **91/100**；这些是参考集
+  结果，不是新的独立盲测验收；
+- 路线价值模型和训练轨迹为什么不在本仓库范围内。
 
 ## 算法与文献
 

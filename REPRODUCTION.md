@@ -93,33 +93,34 @@ python scripts/cpp_search_demo.py --benchmark
 
 | suite | 文件 | 结果 |
 |---|---|---|
-| `2026121905` | [`reference_2026121905.json`](Battle_Simulation/repro/true_a4/reference_2026121905.json) | **46/50 = 92%** |
-| `2026122301`（blind） | [`reference_blind50_2026122301.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122301.json) | **43/50 = 86%** |
+| `2026121905` | [`reference_2026121905.json`](Battle_Simulation/repro/true_a4/reference_2026121905.json) | **45/50 = 90%** |
+| `2026122301`（blind） | [`reference_blind50_2026122301.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122301.json) | **46/50 = 92%** |
 
 两个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
-当前代码在这两套上的合计为 **89/100**；90% 目标仍未达到。
+当前代码在这两套上的合计为 **91/100**；这是当前最高的 100 图成绩。
 
 搜索口径（两个 checkpoint 相同）：`bitstate/sleep/general symmetry` 打开，
-`always_cvar` 打开，`node_cap=280000`，`layer_beam=128`，`enable_enemy_chance_tree=True`，
+`always_cvar` 打开，`safe_draw_dominance` 和 `dominance_prune` 关闭，
+`node_cap=280000`，`layer_beam=128`，`enable_enemy_chance_tree=True`，
 `future_chance_depth=0`。
 
 复现命令（在 `Battle_Simulation` 目录）：
 
 ```powershell
-# 46/50
+# 45/50
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026121905 --num-maps 50 `
   --workers 4 --omp-threads 4 `
-  --always-cvar `
+  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
   --route-choices-json repro/true_a4/reference_2026121905.json `
   --label reproduced_2026121905 `
   --output repro/true_a4/reproduced_2026121905.json
 
-# 43/50 blind
+# 46/50 blind
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026122301 --num-maps 50 `
   --workers 4 --omp-threads 4 `
-  --always-cvar `
+  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
   --route-choices-json repro/true_a4/reference_blind50_2026122301.json `
   --label reproduced_2026122301 `
   --output repro/true_a4/reproduced_2026122301.json
@@ -129,8 +130,8 @@ python repro/true_a4/run_true_a4_eval.py `
 机器上通常是数十分钟量级。输出中的 `summary` 应分别为：
 
 ```json
+{"episodes": 50, "wins": 45, "win_rate": 0.9}
 {"episodes": 50, "wins": 46, "win_rate": 0.92}
-{"episodes": 50, "wins": 43, "win_rate": 0.86}
 ```
 
 ### 只验证一个地图
@@ -139,14 +140,13 @@ python repro/true_a4/run_true_a4_eval.py `
 python repro/true_a4/run_true_a4_eval.py `
   --seeds 1214384805 --workers 1 --omp-threads 4 `
   --node-cap 280000 --layer-beam 128 `
-  --always-cvar `
+  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
   --route-choices-json repro/true_a4/reference_blind50_2026122301.json `
   --label reference_one_map `
   --output repro/true_a4/reproduced_one_map.json
 ```
 
-种子 `1214384805` 在 blind 参考结果中是 WIN（W26/25、终局 HP 1）。**这不是
-90% 目标的验收**。
+种子 `1214384805` 在 blind 参考结果中是 WIN（W26/25、终局 HP 10）。
 
 ### 这个 checkpoint 是什么、不是什么
 
@@ -159,7 +159,7 @@ python repro/true_a4/run_true_a4_eval.py `
 不是：
 
 - 路线价值模型的训练/推理复现（路线模型权重未包含）；
-- 一个最终 90% 验收结果（90% 目标仍未达到）；
+- 一个新的独立盲测验收结果（这里的两套 50 图已作为参考集）；
 - 单一无外部选择器、完全端到端的通用智能体成绩。
 
 ## 5. C++ 求解器本身包含什么

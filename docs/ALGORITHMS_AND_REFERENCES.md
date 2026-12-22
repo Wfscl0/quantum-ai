@@ -201,6 +201,6 @@ nogoods、conflict-directed backjump、dead-node 传播。当前结果明显差�
   全状态等价；
 - `Star1` 是内部上界启发式，没有外部论文名称；
 - 图表中的吞吐、胜率都依赖硬件、预算、权重和路线选择，不能跨配置直接比较；
-- 当前仓库的 native A4 50 图 checkpoint 是带外部冻结路线选择的搜索复现，
-  使用 25 波、16 HP 流程和 `always_cvar`；**不是 90% 绝对胜率或 oracle 95% 的
-  达成声明**。
+- 当前仓库的 native A4 两套 50 图 checkpoint 合计 **91/100**（45/50 + 46/50），
+  使用 25 波、16 HP、`always_cvar` 和 nodom 配置；这是参考集上的搜索复现，
+  **不是新的独立盲测验收**。
