@@ -361,17 +361,20 @@ class CheckmateBattleEnv:
                 )
         if include_moves:
             for source in player_programs(state):
-                for row, col in empty_cells:
-                    actions.append(
-                        {
-                            "type": "MOVE_PROGRAM",
-                            "params": {
-                                "source_id": source.instance_id,
-                                "row": row,
-                                "col": col,
-                            },
-                        }
-                    )
+                for row in range(state.config.board_rows):
+                    for col in range(state.config.board_cols):
+                        if row == source.row and col == source.col:
+                            continue
+                        actions.append(
+                            {
+                                "type": "MOVE_PROGRAM",
+                                "params": {
+                                    "source_id": source.instance_id,
+                                    "row": row,
+                                    "col": col,
+                                },
+                            }
+                        )
         for row in range(state.config.board_rows):
             if any(state.player_board[row]):
                 actions.append({"type": "EXECUTE_ROW", "params": {"row": row}})
@@ -488,7 +491,17 @@ class CheckmateBattleEnv:
             source = find_program(state, str(params.get("source_id", "")))
             if source is None or source.owner != "PLAYER":
                 errors.append("source must be on the player board")
-            self._validate_empty_player_cell(params, errors)
+            row = params.get("row")
+            col = params.get("col")
+            if not isinstance(row, int) or not isinstance(col, int):
+                errors.append("row and col must be integers")
+            elif not (
+                0 <= row < state.config.board_rows
+                and 0 <= col < state.config.board_cols
+            ):
+                errors.append("destination is out of bounds")
+            elif source is not None and row == source.row and col == source.col:
+                errors.append("destination must differ from source")
         elif action_type == "EXECUTE_ROW":
             row = params.get("row")
             if not isinstance(row, int) or not 0 <= row < state.config.board_rows:
@@ -931,8 +944,11 @@ class CheckmateBattleEnv:
                 if "initial" in effect_types:
                     emit(state, "INIT", program.instance_id)
             elif program.def_id == "king":
-                emit(state, "INIT", program.instance_id)
-                resolve_king_reload(state, program, self._shuffle, self._draw)
+                if not program.runtime.get("effects_removed", False):
+                    emit(state, "INIT", program.instance_id)
+                    resolve_king_reload(
+                        state, program, self._shuffle, self._draw, self._next_id
+                    )
             else:
                 resolve_init(state, program)
             try:
@@ -1002,6 +1018,7 @@ class CheckmateBattleEnv:
                 source,
                 params["row"],
                 params["col"],
+                swap=True,
             )
             return True
         if action_type == "EXECUTE_ROW":
@@ -1118,10 +1135,27 @@ class CheckmateBattleEnv:
             target = find_program(state, target_id) if target_id else None
             pattern = manual_pattern(source)
             if pattern not in {"ALL_ENEMIES", "NONE"} and target is None:
-                if pattern in {"FRONT", "FRONT_PIERCING"}:
-                    live_targets = legal_targets_for_pattern(state, source, pattern)
-                    if live_targets:
-                        target = live_targets[0]
+                live_targets = legal_targets_for_pattern(state, source, pattern)
+                if live_targets:
+                    best_target = live_targets[0]
+                    best_sc = -10**9
+                    for en in live_targets:
+                        is_boss = en.def_id in ALL_BOSS_IDS
+                        cd_term = (int(en.countdown) * 10) if en.countdown is not None else 0
+                        scv = (1000 if is_boss else 0) + int(en.hp) * 5 - cd_term
+                        if not en.runtime.get("effects_removed", False):
+                            if en.def_id == "e035_Trance_ex":
+                                scv -= 600
+                            elif en.def_id in {
+                                "e028_Black_virus",
+                                "e015_Blue_virus",
+                                "e099_Purple_virus",
+                            }:
+                                scv -= 400
+                        if scv > best_sc:
+                            best_sc = scv
+                            best_target = en
+                    target = best_target
             if pattern not in {"ALL_ENEMIES", "NONE"} and target is None:
                 state.log.append(
                     LogEntry(
@@ -1274,6 +1308,12 @@ class CheckmateBattleEnv:
     def _start_wave(self, wave_index: int) -> None:
         state = self._require_state()
         wave = state.waves[wave_index]
+        nav_wave = any(spawn.enemy_id == "Navigation" for spawn in wave.spawns)
+        if nav_wave:
+            # Native A4: the route selector appears and clears the threat
+            # value first.  Selecting the route is then one action, which
+            # ticks Alert to 1 and the Navigation countdown from 6 to 5.
+            self.set_alert(0, reason="route_selector_enter")
         for spawn in wave.spawns:
             row, col = spawn.row, spawn.col
             if state.enemy_board[row][col] is not None:
@@ -1314,6 +1354,14 @@ class CheckmateBattleEnv:
             )
             state.enemy_board[row][col] = enemy
             on_enemy_spawned(state, enemy, self._next_id)
+        if nav_wave:
+            # Route choice action: one Alert tick, and the Navigation card's
+            # born countdown 6 becomes 5.  The card remains on the board; the
+            # stage starts only after it is killed.
+            self.set_alert(1, reason="route_select_action")
+            for enemy in enemy_programs(state):
+                if enemy.def_id == "Navigation":
+                    enemy.countdown = 5
         emit(
             state,
             "WAVE_START",

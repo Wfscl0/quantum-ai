@@ -547,7 +547,7 @@ public:
         int root_draw_idxs[8];
         int rdn = 0;
         int budgets = std::max(1, main_budget);
-        const bool crisis = (cfg.enable_crisis_cvar != 0) && is_crisis_state(root);
+        const bool crisis = (cfg.enable_crisis_cvar != 0) && (cfg.always_cvar != 0 || is_crisis_state(root));
         const bool use_ech = (cfg.enable_enemy_chance_tree != 0);
         out.used_crisis_cvar = crisis ? 1 : 0;
         TreeFeatureVec root_feat{};

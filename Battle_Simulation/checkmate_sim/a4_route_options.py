@@ -16,6 +16,13 @@ from dataclasses import asdict
 from typing import Any, Sequence
 
 from .a4_generation import (
+    A4_CACHE_POS,
+    A4_NAVIGATION_BORN_COUNTDOWN,
+    A4_NAVIGATION_CATALOG_ENTRY,
+    A4_NAVIGATION_ENEMY_ID,
+    A4_SECTION0_BITCACHE_CATALOG_ENTRY,
+    A4_SECTION0_BITCACHE_COUNTDOWN,
+    A4_SECTION0_BITCACHE_ENEMY_ID,
     A4GenerationConfig,
     A4SectorPools,
     CORRUPTED_BIT_CATALOG_ENTRY,
@@ -120,6 +127,26 @@ def materialize_a4_level(
     waves: list[dict[str, Any]] = []
     routes: list[dict[str, Any]] = []
     sector_pools_meta: list[dict[str, Any]] = []
+    center_col = get_center_cols(cfg.board_cols)[0]
+    cache_row, cache_col = A4_CACHE_POS
+    cache_row = max(0, min(cache_row, cfg.board_rows - 1))
+    cache_col = max(0, min(cache_col, cfg.board_cols - 1))
+
+    # section0: the initial BitCache (countdown 7).  Its disappearance reveals
+    # the stage-1 Navigation route selector.
+    waves.append(
+        {
+            "id": "a4_section0",
+            "spawns": [
+                {
+                    "enemy_id": A4_SECTION0_BITCACHE_ENEMY_ID,
+                    "row": cache_row,
+                    "col": cache_col,
+                    "countdown_override": A4_SECTION0_BITCACHE_COUNTDOWN,
+                }
+            ],
+        }
+    )
 
     for sector in (1, 2, 3):
         choice = int(choices[sector - 1])
@@ -149,6 +176,24 @@ def materialize_a4_level(
                 "option_index": choice,
             }
         )
+        # Route selector: Navigation spawns with countdown 6.  Picking the
+        # route is one action (-> countdown 5, Alert 1); the card remains and
+        # must be killed before this stage's first normal wave.
+        waves.append(
+            {
+                "id": f"a4_s{sector}_navigation",
+                "spawns": [
+                    {
+                        "enemy_id": A4_NAVIGATION_ENEMY_ID,
+                        "row": cache_row,
+                        "col": center_col,
+                        "countdown_override": A4_NAVIGATION_BORN_COUNTDOWN,
+                    }
+                ],
+                "route_selector": {"sector": sector},
+            }
+        )
+
         # The chosen stage content is generated with its own derived RNG; the
         # option-draw RNG is not advanced by a choice at the current stage.
         wave_rng = random.Random(f"{cfg.seed}:stage_{sector}:choice_{choice}")
@@ -209,6 +254,11 @@ def materialize_a4_level(
     runtime_catalog = dict(catalog.runtime_definitions())
     if include_waystones and "CorruptedBit" not in runtime_catalog:
         runtime_catalog["CorruptedBit"] = dict(CORRUPTED_BIT_CATALOG_ENTRY)
+    if A4_NAVIGATION_ENEMY_ID not in runtime_catalog:
+        runtime_catalog[A4_NAVIGATION_ENEMY_ID] = dict(A4_NAVIGATION_CATALOG_ENTRY)
+    runtime_catalog[A4_SECTION0_BITCACHE_ENEMY_ID] = dict(
+        A4_SECTION0_BITCACHE_CATALOG_ENTRY
+    )
     return {
         "id": f"a4_seed_{cfg.seed}_routes_{'_'.join(str(int(c)) for c in choices)}",
         "ascension": 4,

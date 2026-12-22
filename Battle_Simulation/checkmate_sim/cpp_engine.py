@@ -25,7 +25,9 @@ from .models import BattleConfig, BattleState as PyBattleState
 
 CPP_CORE_DIR = Path(__file__).resolve().parents[1] / "cpp_core"
 CPP_BUILD_DIR = CPP_CORE_DIR / "build"
-CPP_DLL_PATH = CPP_BUILD_DIR / "checkmate_cpp.dll"
+CPP_DLL_PATH = Path(
+    os.environ.get("QP_CPP_DLL", str(CPP_BUILD_DIR / "checkmate_cpp.dll"))
+)
 
 # Must stay in lockstep with cpp_core/sim_types.hpp
 CARD_NAME_TO_ID: dict[str, int] = {
@@ -71,7 +73,9 @@ ENEMY_ID_TO_KIND: dict[str, int] = {
     "e038_Observer_sc": 28,
     "e039_CryptCache": 29,
     "e040_BitCache": 29,
+    "e040_BitCache_section0": 29,
     "e041_SourceCache": 29,
+    "Navigation": 31,
     "e099_Purple_virus": 30,
     # Bosses & summons
     "e076_Persephone_dark": 40,
@@ -187,6 +191,7 @@ EVAL_FEATURE_NAMES: tuple[str, ...] = (
     "king_crowded_board",
     "guillotine_cnt",
     "rook_front_atk",
+    "no_king_board_value",
 )
 
 EVAL_SEARCH_PARAM_NAMES: tuple[str, ...] = (
@@ -252,6 +257,9 @@ typedef struct {
     uint8_t checkmate_changes_active;
     uint8_t king_shuffle_after_draw;
     uint8_t strict_no_future_map;
+    uint8_t use_next_wave_positions;
+    uint8_t future_pool_n[3];
+    uint16_t future_pool_kinds[3][16];
 } ScenarioContext;
 
 typedef struct {
@@ -330,7 +338,7 @@ typedef struct {
 } BattleState;
 
 typedef struct {
-    double feat[53];
+    double feat[54];
     double dead_leaf_penalty;
     double cvar_alpha;
     double cvar_weight;
@@ -368,6 +376,16 @@ typedef struct {
     int tree_branch_width;
     int tree_depth_limit;
     int future_chance_depth;
+    uint8_t always_cvar;
+    uint8_t safe_draw_dominance;
+    int safe_draw_min_cd;
+    int safe_draw_max_enemy_atk;
+    double safe_draw_time_scale;
+    uint8_t safe_draw_prune_attack;
+    int safe_draw_alert_margin;
+    uint8_t dominance_prune;
+    int effective_threat_alert_threshold;
+    int dominance_shallow_window;
 } SearchConfig;
 
 typedef struct {
@@ -529,6 +547,8 @@ def build_scenario_context(
     battle_def: dict[str, Any],
     battle_config: BattleConfig | dict[str, Any] | None = None,
     strict_no_future_map: bool = False,
+    stage_pools: list[list[str]] | None = None,
+    use_next_wave_positions: bool = False,
 ) -> CppScenarioBundle:
     """Translate a Python scenario dict + BattleConfig into a read-only C++ ScenarioContext.
 
@@ -539,6 +559,16 @@ def build_scenario_context(
     cfg = battle_config if isinstance(battle_config, BattleConfig) else BattleConfig(**(battle_config or {}))
     ctx = _FFI.new("ScenarioContext *")
     ctx.strict_no_future_map = 1 if strict_no_future_map else 0
+    ctx.use_next_wave_positions = 1 if use_next_wave_positions else 0
+    if stage_pools:
+        for tier, pool in enumerate(stage_pools[:3]):
+            n = 0
+            for eid in pool:
+                kind = ENEMY_ID_TO_KIND.get(str(eid), 0)
+                if kind > 0 and n < 16:
+                    ctx.future_pool_kinds[tier][n] = kind
+                    n += 1
+            ctx.future_pool_n[tier] = n
     ctx.starting_hand_size = int(cfg.starting_hand_size)
     ctx.hand_limit = int(cfg.hand_limit)
     ctx.turn_draw_cd_start = int(cfg.turn_draw_countdown_start)
@@ -699,6 +729,7 @@ def sync_state_from_python(env: CheckmateBattleEnv, bundle: CppScenarioBundle, s
             if cid is not None and 1 <= cid <= 6:
                 flags |= UF_HAS_MANUAL
             dst.flags = flags
+            dst.unique_turn = -1
 
     # Enemy board
     for r in range(2):
@@ -731,13 +762,13 @@ def sync_state_from_python(env: CheckmateBattleEnv, bundle: CppScenarioBundle, s
             dst.manual_mode = int(e.runtime.get("manual_mode", 0) or 0)
             dst.daggers_bonus = int(e.runtime.get("daggers_bonus", 0) or 0)
             dst.module_count = int(t.module_count)
-            used_unique = 0
+            used_unique = -1
             for used_turn in (e.runtime.get("unique_trigger_turns") or {}).values():
                 if int(used_turn) == int(pst.turn_index):
                     used_unique = int(pst.turn_index)
                     break
             if (
-                not used_unique
+                used_unique < 0
                 and int(e.runtime.get("unique_zombie_turn", -1) or -1)
                 == int(pst.turn_index)
             ):
@@ -909,6 +940,16 @@ def make_search_config(
     tree_branch_width: int = 4,
     tree_depth_limit: int = 256,
     future_chance_depth: int = 0,
+    always_cvar: bool = False,
+    safe_draw_dominance: bool = False,
+    safe_draw_min_cd: int = 2,
+    safe_draw_max_enemy_atk: int = 0,
+    safe_draw_time_scale: float = 0.0,
+    safe_draw_prune_attack: bool = True,
+    safe_draw_alert_margin: int = 1,
+    dominance_prune: bool = False,
+    effective_threat_alert_threshold: int = 7,
+    dominance_shallow_window: int = 3,
     weights: dict[str, float] | None = None,
 ) -> Any:
     cfg = _FFI.new("SearchConfig *")
@@ -937,6 +978,16 @@ def make_search_config(
     cfg.tree_branch_width = int(tree_branch_width)
     cfg.tree_depth_limit = int(tree_depth_limit)
     cfg.future_chance_depth = int(future_chance_depth)
+    cfg.always_cvar = 1 if always_cvar else 0
+    cfg.safe_draw_dominance = 1 if safe_draw_dominance else 0
+    cfg.safe_draw_min_cd = int(safe_draw_min_cd)
+    cfg.safe_draw_max_enemy_atk = int(safe_draw_max_enemy_atk)
+    cfg.safe_draw_time_scale = float(safe_draw_time_scale)
+    cfg.safe_draw_prune_attack = 1 if safe_draw_prune_attack else 0
+    cfg.safe_draw_alert_margin = int(safe_draw_alert_margin)
+    cfg.dominance_prune = 1 if dominance_prune else 0
+    cfg.effective_threat_alert_threshold = int(effective_threat_alert_threshold)
+    cfg.dominance_shallow_window = int(dominance_shallow_window)
     if weights is not None:
         w = dict_to_eval_weights(weights)
         cfg.use_custom_weights = 1

@@ -115,7 +115,7 @@ class A4GenerationConfig:
     sector_wave_counts: tuple[int, int, int] = (6, 5, 4)
     board_rows: int = ENEMY_ROWS
     board_cols: int = ENEMY_COLS
-    player_hp: int = 20
+    player_hp: int = 16
     deck: str = "CHECKMATE_DEFAULT"
     seed: int = 0
     alert_level: int = 0
@@ -187,6 +187,9 @@ A4_POOL_SIZES: tuple[int, int, int] = (4, 3, 2)  # (enemies0, enemies1, enemies2
 
 # Empirical weighted Tier 1 (enemies0), Tier 2 (enemies1), Tier 3 (enemies2) monster pools
 # observed directly in Ascension 4 ASpawnController.settings (36 pool-readable dumps).
+# Membership is now checked against the game's full AInfiniteSpawnChoices group pools:
+# A4 uses groups 4/5/6.  Group 4's enemyWormBlue / enemyMiasma were omitted from the
+# empirical dump union even though they are part of the native group 4 candidate pool.
 A4_SECTOR_TIER_POOLS: dict[int, dict[int, tuple[tuple[str, float], ...]]] = {
     1: {
         1: (
@@ -199,6 +202,7 @@ A4_SECTOR_TIER_POOLS: dict[int, dict[int, tuple[tuple[str, float], ...]]] = {
             ("e018_RailGun_sc", 7.0),
             ("e013_Red_wrm", 5.0),
             ("e015_Blue_virus", 1.0),
+            ("e014_Blue_wrm", 1.0),
         ),
         2: (
             ("e026_Disruptor_sc", 13.0),
@@ -211,6 +215,7 @@ A4_SECTOR_TIER_POOLS: dict[int, dict[int, tuple[tuple[str, float], ...]]] = {
         3: (
             ("e033_Daggers_ex", 19.0),
             ("e035_Trance_ex", 19.0),
+            ("e032_Miasma_ex", 1.0),
         ),
     },
     2: {
@@ -262,6 +267,58 @@ A4_CACHE_RATE_BY_CYCLE: dict[int, float] = {
     0: 13.0 / 78.0,
     1: 13.0 / 69.0,
     2: 13.0 / 59.0,
+}
+
+# Native A4 pre-stage / route-selector flow (observed in the A4 video):
+#   section0: a single BitCache with countdown 7 -> disappears
+#   each stage: a Navigation route-selector card spawns with countdown 6.
+#   The player picks one of the stage's three route options; that choice is
+#   one action, so the Navigation drops to 5 and the route selector clears then
+#   ticks Alert to 1.  The Navigation stays on the board and must be killed
+#   before the stage's first wave starts.  The same route selector appears
+#   after the stage Boss is killed (for the next stage).
+A4_SECTION0_BITCACHE_COUNTDOWN = 7
+# Native A4 section0 BitCache is the 3-HP cache shown in the game screenshots
+# (0 ATK / 3 HP / countdown 7); normal A4 BitCache/CryptCache drops remain the
+# catalog base 1 HP.  A distinct id keeps the section0 special cache separate.
+A4_SECTION0_BITCACHE_ENEMY_ID = "e040_BitCache_section0"
+A4_NAVIGATION_ENEMY_ID = "Navigation"
+A4_NAVIGATION_BORN_COUNTDOWN = 6
+A4_ROUTE_SELECTOR_ACTION = "route_select"
+A4_NAVIGATION_CATALOG_ENTRY: dict[str, Any] = {
+    "id": A4_NAVIGATION_ENEMY_ID,
+    "name": A4_NAVIGATION_ENEMY_ID,
+    "level": 1,
+    "atk": 0,
+    "hp": 1,
+    "default_countdown": A4_NAVIGATION_BORN_COUNTDOWN,
+    "countdown_after_action": A4_NAVIGATION_BORN_COUNTDOWN,
+    "attack_hits": 1,
+    "tags": ["ENEMY", "SPECIAL_OBJECT", "ROUTE_SELECTOR"],
+    "metadata": {"role": "route_selector"},
+}
+
+A4_SECTION0_BITCACHE_CATALOG_ENTRY: dict[str, Any] = {
+    "id": A4_SECTION0_BITCACHE_ENEMY_ID,
+    "name": "BitCache",
+    "display_name": "BitCache",
+    "level": 1,
+    "atk": 0,
+    "hp": 3,
+    "default_countdown": A4_SECTION0_BITCACHE_COUNTDOWN,
+    # BitCache is an effect card, not an attacker: at countdown 0 it voids
+    # itself (as the normal A4 BitCache does).  Without the manual effect type
+    # the generic enemy turn would treat it as a 0-ATK attacker and reset its
+    # countdown to 7 instead of clearing the wave.
+    "countdown_after_action": A4_SECTION0_BITCACHE_COUNTDOWN,
+    "attack_hits": 0,
+    "tags": ["ENEMY", "CACHE"],
+    "metadata": {
+        "role": "cache",
+        "effect_types": ["initial", "manual"],
+        "trigger_conditions": ["on_play", "manual_action"],
+        "attack_hits": 0,
+    },
 }
 
 CORRUPTED_BIT_CATALOG_ENTRY: dict[str, Any] = {
@@ -816,27 +873,25 @@ def sample_a4_sector_pools(
     *,
     catalog: EnemyCatalog | None = None,
 ) -> A4SectorPools:
-    """Sample one sector's Tier 1/2/3 monster pools (4/3/2 distinct) from empirical A4 data."""
+    """Sample one sector's Tier 1/2/3 monster pools (4/3/2 distinct).
+
+    Native ``AInfiniteSpawnChoices.getRandomInfiniteSpawnerSetting`` does a
+    Fisher-Yates shuffle of the whole group candidate pool and takes the first
+    4/3/2 entries, i.e. uniform without replacement.  The old empirical weights
+    are not used by the native generation.
+    """
     if sector not in A4_SECTOR_TIER_POOLS:
         raise ValueError(f"sector must be 1..3, got {sector}")
     tier_defs = A4_SECTOR_TIER_POOLS[sector]
     sampled: list[tuple[str, ...]] = []
     for tier, target_size in zip((1, 2, 3), A4_POOL_SIZES):
-        candidates = list(tier_defs[tier])
+        candidates = [eid for eid, _ in tier_defs[tier]]
         if catalog is not None:
-            candidates = [
-                (eid, w)
-                for eid, w in candidates
-                if _catalog_has(catalog, eid)
-            ]
+            candidates = [eid for eid in candidates if _catalog_has(catalog, eid)]
         if not candidates:
             raise ValueError(f"no catalog enemies available for A4 sector {sector} tier {tier}")
-        chosen = _weighted_sample_without_replacement(
-            rng,
-            [eid for eid, _ in candidates],
-            [w for _, w in candidates],
-            min(target_size, len(candidates)),
-        )
+        rng.shuffle(candidates)
+        chosen = candidates[: min(target_size, len(candidates))]
         sampled.append(tuple(chosen))
     return A4SectorPools(
         sector=sector,

@@ -138,6 +138,10 @@ def test_king_init_reload_restores_voided_chess_cards_but_keeps_tokens_void(env)
         card.zone = "DECK"
     env.state.deck.extend(env.state.hand)
     env.state.hand.clear()
+    # Remove one queen and one bishop from deck so void-q / void-b are genuinely missing.
+    for remove_def in ("queen", "bishop"):
+        idx = next(i for i, c in enumerate(env.state.deck) if c.def_id == remove_def)
+        env.state.deck.pop(idx)
     env.state.trash.append(CardInstance("trash-p0", "pawn", "TRASH"))
     env.state.trash.append(CardInstance("trash-p1", "pawn", "TRASH"))
     # Voided chess cards (e.g. from Persephone.dark / Observer.sc) must return on Reload;

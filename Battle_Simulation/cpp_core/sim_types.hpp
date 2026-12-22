@@ -65,6 +65,7 @@ enum EnemyKind : uint16_t {
     EK_OBSERVER = 28,
     EK_CRYPT_CACHE = 29,
     EK_PURPLE_VIRUS = 30,
+    EK_NAVIGATION = 31,
     // Bosses & summons
     EK_PERSEPHONE = 40,
     EK_THORN = 41,
@@ -191,6 +192,11 @@ struct ScenarioContext {
     uint8_t king_shuffle_after_draw;
     // 1 = never read the actual future wave/boss composition (generic-sector prior only)
     uint8_t strict_no_future_map;
+    // 1 = sample future normal waves at the public next-wave positions using
+    // the selected route option's visible enemy pools (independent RNG).
+    uint8_t use_next_wave_positions;
+    uint8_t future_pool_n[3];
+    uint16_t future_pool_kinds[3][16];
 };
 
 struct Unit {

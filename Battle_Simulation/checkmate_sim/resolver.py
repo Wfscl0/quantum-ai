@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import asdict
 from typing import Callable
 
@@ -264,6 +265,7 @@ def deal_damage(
     target: Program,
     amount: int,
     damage_type: str,
+    _out_post_shield: list[int] | None = None,
 ) -> int:
     from .enemy_effects import after_damage, before_damage
 
@@ -285,6 +287,8 @@ def deal_damage(
     ):
         final = min(final, 1)
     final = before_damage(state, source, target, final, damage_type)
+    if _out_post_shield is not None:
+        _out_post_shield.append(final)
     final = min(final, max(0, target.hp))
     target.hp -= final
     emit(
@@ -343,32 +347,36 @@ def attack_target(
     guard = front_most_in_column(state, target.owner, target.col)
     if guard is not None:
         target = guard
+    behind = (
+        state.enemy_board[target.row - 1][target.col]
+        if target.row - 1 >= 0
+        else None
+    )
     attack_amount = source.atk
     emit(state, "BEFORE_ATTACK", source.instance_id, target.instance_id)
-    dealt = deal_damage(state, source, target, attack_amount, damage_type)
+    post_shield_box: list[int] = []
+    dealt = deal_damage(
+        state,
+        source,
+        target,
+        attack_amount,
+        damage_type,
+        _out_post_shield=post_shield_box,
+    )
+    front_dmg = post_shield_box[0] if post_shield_box else dealt
     if (
         pattern == "FRONT_PIERCING"
+        and front_dmg > 0
         and not source.runtime.get("effects_removed", False)
     ):
         # Enemy row 1 is the front row and row 0 is directly behind it.
-        # Per game_analysis/lorado_checkmate_mechanism.md:
-        #   1) Attack piercing hits the card behind the front target once;
-        #   2) chessRook_passive ("When this card deals attack damage, the card
-        #      behind the attack target also takes the same amount of damage")
-        #      deals a second equal hit to the card behind (so under Checkmate 2x,
-        #      one Rook deals 2x + 2x = 4x ATK to a covered back-row enemy).
-        behind_row = target.row - 1
-        if behind_row >= 0:
-            behind = state.enemy_board[behind_row][target.col]
-            if behind is not None:
-                deal_damage(state, source, behind, attack_amount, damage_type)
-                if (
-                    source.def_id == "rook"
-                    and dealt > 0
-                    and behind.hp > 0
-                    and not source.runtime.get("effects_removed", False)
-                ):
-                    deal_damage(state, source, behind, attack_amount, damage_type)
+        # chessRook_passive: "When this card deals attack damage, the card
+        # behind the attack target also takes the same amount of damage."
+        # Uses front post-shield damage before HP clamping; under Checkmate 2x,
+        # deal_damage applies the 2x multiplier again to the passive hit
+        # (so 2x front -> 4x back on uncapped front, 1 front -> 2 back on Red.ghst).
+        if behind is not None and behind.hp > 0:
+            deal_damage(state, source, behind, front_dmg, damage_type)
     emit(
         state,
         "AFTER_ATTACK",
@@ -408,26 +416,79 @@ def resolve_king_reload(
     king: Program,
     shuffle: Callable[[list], None],
     draw: Callable[[int], None],
+    next_id: Callable[[str], str] | None = None,
 ) -> None:
-    if not state.trash:
+    if not state.config.king_reload_resets_card_state:
+        if not state.trash:
+            return
+        king.atk += min(len(state.trash), 20)
+        for card in state.trash:
+            card.zone = "DECK"
+        state.deck.extend(state.trash)
+        state.trash.clear()
+        deck_card_defs = set(state.initial_deck_ids)
+        remaining_void = []
+        for card in state.void:
+            if card.def_id in deck_card_defs:
+                card.zone = "DECK"
+                state.deck.append(card)
+            else:
+                remaining_void.append(card)
+        state.void = remaining_void
+        shuffle(state.deck)
+        draw(max(0, state.config.starting_hand_size - len(state.hand)))
         return
+
+    target = Counter(state.initial_deck_ids)
+    present: Counter[str] = Counter()
+    for card in state.deck:
+        present[card.def_id] += 1
+    for card in state.hand:
+        present[card.def_id] += 1
+    for prog in player_programs(state):
+        present[prog.def_id] += 1
+    missing = {d: max(0, cnt - present[d]) for d, cnt in target.items()}
+    if not state.trash and sum(missing.values()) == 0:
+        return
+
     king.atk += min(len(state.trash), 20)
+    # Real-game rule: King replenishes missing standard chess cards so that
+    # Deck + Hand + Board form the full chess deck, resetting card state.
+    # Non-deck volatile tokens (Checkmate, transformed Black.virus) stay VOID.
+    recycled: dict[str, list[CardInstance]] = {}
     for card in state.trash:
-        card.zone = "DECK"
-    state.deck.extend(state.trash)
+        recycled.setdefault(card.def_id, []).append(card)
     state.trash.clear()
-    # Real-game text (effect_glossary.csv VOID + card_texts.csv chessKing_init):
-    # Reloading the deck also restores VOIDed deck cards back into the deck,
-    # while non-deck tokens (e.g. Checkmate, transformed Black.virus) stay VOID.
-    deck_card_defs = set(state.initial_deck_ids)
     remaining_void = []
     for card in state.void:
-        if card.def_id in deck_card_defs:
-            card.zone = "DECK"
-            state.deck.append(card)
+        if card.def_id in target:
+            recycled.setdefault(card.def_id, []).append(card)
         else:
             remaining_void.append(card)
     state.void = remaining_void
+    for card in state.deck:
+        card.runtime.clear()
+
+    mint_seq = 0
+
+    def _mint_id(prefix: str) -> str:
+        nonlocal mint_seq
+        if next_id is not None:
+            return next_id(prefix)
+        mint_seq += 1
+        return f"{prefix}-replenish-{len(state.log)}-{mint_seq}"
+
+    for def_id in dict.fromkeys(state.initial_deck_ids):
+        need = missing.get(def_id, 0)
+        pool = recycled.get(def_id, [])
+        for _ in range(need):
+            if pool:
+                card = pool.pop(0)
+                card.zone = "DECK"
+                card.runtime.clear()
+                state.deck.append(card)
+            else:
+                state.deck.append(CardInstance(_mint_id("card"), def_id, "DECK", {}))
     shuffle(state.deck)
     draw(max(0, state.config.starting_hand_size - len(state.hand)))
 

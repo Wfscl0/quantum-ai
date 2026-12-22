@@ -39,6 +39,8 @@ Key properties:
 - SHA-256 `get_state_hash()`;
 - canonical scenario YAML loading;
 - enemy catalog loading and deterministic A4 level generation;
+- native A4: 25-wave layout, 16 HP, section0 BitCache and Navigation route
+  selectors (see [docs/A4_NATIVE_FLOW.md](../docs/A4_NATIVE_FLOW.md));
 - Python-side reference search: wave enumeration, global beam search and route
   search.
 
@@ -100,10 +102,9 @@ python -m pip install -e ".[test]"
 python -m pytest -q
 ```
 
-The current curated suite contains 280 tests, including 17 C++ core/alignment
-tests. The full suite is not a quick unit-test suite; see the repository
-[REPRODUCTION.md](../REPRODUCTION.md) for timings and the 50-map checkpoint
-command.
+The current curated suite contains 302 tests, including 37 C++ core/alignment
+tests. See the repository [REPRODUCTION.md](../REPRODUCTION.md) for timings and
+the native-A4 50-map checkpoint commands.
 
 ## Included search tools
 

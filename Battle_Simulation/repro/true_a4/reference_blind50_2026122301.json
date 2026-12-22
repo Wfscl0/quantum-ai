@@ -1,0 +1,774 @@
+{
+  "label": "reference_blind50_2026122301",
+  "suite_seed": 2026122301,
+  "num_maps": 50,
+  "flags": {
+    "bitstate": true,
+    "sleep": true,
+    "symmetry": true,
+    "node_cap": 280000,
+    "layer_beam": 128,
+    "chance_tree": true,
+    "future_chance_depth": 0,
+    "always_cvar": true,
+    "weights_json": null
+  },
+  "summary": {
+    "episodes": 50,
+    "wins": 43,
+    "win_rate": 0.86
+  },
+  "note": "Frozen route choices and reference result for the native 25-wave, 16-HP A4 flow. Pass this file to --route-choices-json.",
+  "episodes": [
+    {
+      "seed": 61837091,
+      "route_choices": [
+        0,
+        1,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 6,
+      "peak_rook": 21,
+      "steps": 296
+    },
+    {
+      "seed": 1771092976,
+      "route_choices": [
+        1,
+        1,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 6,
+      "peak_rook": 24,
+      "steps": 296
+    },
+    {
+      "seed": 1622622581,
+      "route_choices": [
+        0,
+        1,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 15,
+      "peak_rook": 35,
+      "steps": 324
+    },
+    {
+      "seed": 312530563,
+      "route_choices": [
+        1,
+        1,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 6,
+      "peak_rook": 21,
+      "steps": 307
+    },
+    {
+      "seed": 955999003,
+      "route_choices": [
+        2,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 14,
+      "peak_rook": 24,
+      "steps": 317
+    },
+    {
+      "seed": 1358792071,
+      "route_choices": [
+        0,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 2,
+      "peak_rook": 26,
+      "steps": 338
+    },
+    {
+      "seed": 1481211953,
+      "route_choices": [
+        0,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 7,
+      "peak_rook": 28,
+      "steps": 312
+    },
+    {
+      "seed": 1311554646,
+      "route_choices": [
+        2,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 8,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 6,
+      "steps": 137
+    },
+    {
+      "seed": 191367705,
+      "route_choices": [
+        2,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 11,
+      "peak_rook": 30,
+      "steps": 293
+    },
+    {
+      "seed": 205927352,
+      "route_choices": [
+        0,
+        1,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 10,
+      "peak_rook": 20,
+      "steps": 319
+    },
+    {
+      "seed": 1107424297,
+      "route_choices": [
+        1,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 13,
+      "peak_rook": 28,
+      "steps": 268
+    },
+    {
+      "seed": 294879445,
+      "route_choices": [
+        1,
+        1,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 13,
+      "peak_rook": 27,
+      "steps": 266
+    },
+    {
+      "seed": 1624399443,
+      "route_choices": [
+        0,
+        2,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 16,
+      "peak_rook": 21,
+      "steps": 298
+    },
+    {
+      "seed": 1214384805,
+      "route_choices": [
+        2,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 1,
+      "peak_rook": 17,
+      "steps": 323
+    },
+    {
+      "seed": 1809240333,
+      "route_choices": [
+        0,
+        1,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 10,
+      "peak_rook": 31,
+      "steps": 342
+    },
+    {
+      "seed": 361289000,
+      "route_choices": [
+        1,
+        2,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 6,
+      "peak_rook": 27,
+      "steps": 273
+    },
+    {
+      "seed": 962934814,
+      "route_choices": [
+        2,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 14,
+      "peak_rook": 24,
+      "steps": 285
+    },
+    {
+      "seed": 1246666301,
+      "route_choices": [
+        0,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 9,
+      "peak_rook": 31,
+      "steps": 244
+    },
+    {
+      "seed": 416491962,
+      "route_choices": [
+        0,
+        0,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 14,
+      "peak_rook": 34,
+      "steps": 293
+    },
+    {
+      "seed": 1212149895,
+      "route_choices": [
+        0,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 5,
+      "peak_rook": 28,
+      "steps": 341
+    },
+    {
+      "seed": 527117706,
+      "route_choices": [
+        0,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 14,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 15,
+      "steps": 233
+    },
+    {
+      "seed": 1001390855,
+      "route_choices": [
+        1,
+        1,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 8,
+      "peak_rook": 18,
+      "steps": 354
+    },
+    {
+      "seed": 997201663,
+      "route_choices": [
+        0,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 9,
+      "peak_rook": 30,
+      "steps": 255
+    },
+    {
+      "seed": 19836756,
+      "route_choices": [
+        0,
+        1,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 2,
+      "peak_rook": 26,
+      "steps": 361
+    },
+    {
+      "seed": 1191228887,
+      "route_choices": [
+        1,
+        1,
+        2
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 10,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 8,
+      "steps": 143
+    },
+    {
+      "seed": 738820305,
+      "route_choices": [
+        0,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 12,
+      "peak_rook": 19,
+      "steps": 256
+    },
+    {
+      "seed": 278131452,
+      "route_choices": [
+        2,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 12,
+      "peak_rook": 25,
+      "steps": 304
+    },
+    {
+      "seed": 297244752,
+      "route_choices": [
+        1,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 13,
+      "peak_rook": 30,
+      "steps": 331
+    },
+    {
+      "seed": 1890825553,
+      "route_choices": [
+        0,
+        1,
+        1
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 3,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 2,
+      "steps": 44
+    },
+    {
+      "seed": 410663671,
+      "route_choices": [
+        2,
+        1,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 6,
+      "peak_rook": 31,
+      "steps": 350
+    },
+    {
+      "seed": 1296057295,
+      "route_choices": [
+        0,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 14,
+      "peak_rook": 26,
+      "steps": 258
+    },
+    {
+      "seed": 1742850170,
+      "route_choices": [
+        2,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 14,
+      "peak_rook": 24,
+      "steps": 302
+    },
+    {
+      "seed": 97175214,
+      "route_choices": [
+        0,
+        0,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 9,
+      "peak_rook": 20,
+      "steps": 300
+    },
+    {
+      "seed": 796328376,
+      "route_choices": [
+        0,
+        2,
+        0
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 14,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 10,
+      "steps": 183
+    },
+    {
+      "seed": 431850411,
+      "route_choices": [
+        0,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 1,
+      "peak_rook": 24,
+      "steps": 275
+    },
+    {
+      "seed": 1590904129,
+      "route_choices": [
+        0,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 6,
+      "peak_rook": 23,
+      "steps": 316
+    },
+    {
+      "seed": 1981085423,
+      "route_choices": [
+        2,
+        0,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 8,
+      "peak_rook": 20,
+      "steps": 250
+    },
+    {
+      "seed": 1254735207,
+      "route_choices": [
+        0,
+        2,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 16,
+      "peak_rook": 33,
+      "steps": 293
+    },
+    {
+      "seed": 510858356,
+      "route_choices": [
+        0,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 9,
+      "peak_rook": 24,
+      "steps": 336
+    },
+    {
+      "seed": 884462033,
+      "route_choices": [
+        0,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 8,
+      "peak_rook": 24,
+      "steps": 251
+    },
+    {
+      "seed": 782872907,
+      "route_choices": [
+        1,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 10,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 8,
+      "steps": 121
+    },
+    {
+      "seed": 1897777225,
+      "route_choices": [
+        1,
+        2,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 9,
+      "peak_rook": 28,
+      "steps": 354
+    },
+    {
+      "seed": 1850970177,
+      "route_choices": [
+        1,
+        1,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 16,
+      "peak_rook": 25,
+      "steps": 250
+    },
+    {
+      "seed": 22884060,
+      "route_choices": [
+        2,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 10,
+      "peak_rook": 26,
+      "steps": 296
+    },
+    {
+      "seed": 1280526822,
+      "route_choices": [
+        0,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 11,
+      "peak_rook": 19,
+      "steps": 250
+    },
+    {
+      "seed": 1028090490,
+      "route_choices": [
+        2,
+        0,
+        2
+      ],
+      "config": "custom",
+      "result": "LOSE",
+      "wave": 13,
+      "total_waves": 25,
+      "hp": 0,
+      "peak_rook": 10,
+      "steps": 269
+    },
+    {
+      "seed": 415632051,
+      "route_choices": [
+        2,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 1,
+      "peak_rook": 23,
+      "steps": 301
+    },
+    {
+      "seed": 1346769435,
+      "route_choices": [
+        2,
+        2,
+        2
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 2,
+      "peak_rook": 33,
+      "steps": 337
+    },
+    {
+      "seed": 1121496093,
+      "route_choices": [
+        1,
+        0,
+        1
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 2,
+      "peak_rook": 26,
+      "steps": 314
+    },
+    {
+      "seed": 576200421,
+      "route_choices": [
+        2,
+        2,
+        0
+      ],
+      "config": "custom",
+      "result": "WIN",
+      "wave": 26,
+      "total_waves": 25,
+      "hp": 2,
+      "peak_rook": 25,
+      "steps": 322
+    }
+  ]
+}

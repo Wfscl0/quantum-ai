@@ -33,6 +33,29 @@ static inline bool is_chess_card(uint16_t id) {
     return id >= CARD_PAWN && id <= CARD_KING;
 }
 
+static inline int count_missing_chess_cards(const BattleState& st, int out_missing[7] = nullptr) {
+    static constexpr int TARGET_CHESS[7] = {0, 8, 2, 2, 2, 1, 1};
+    int present[7] = {};
+    for (int i = 0; i < st.deck_n; ++i) {
+        if (is_chess_card(st.deck[i].id)) present[st.deck[i].id]++;
+    }
+    for (int i = 0; i < st.hand_n; ++i) {
+        if (is_chess_card(st.hand[i].id)) present[st.hand[i].id]++;
+    }
+    for (int r = 0; r < BOARD_ROWS; ++r) {
+        for (int c = 0; c < BOARD_COLS; ++c) {
+            if (is_chess_card(st.player[r][c].id)) present[st.player[r][c].id]++;
+        }
+    }
+    int total = 0;
+    for (int id = CARD_PAWN; id <= CARD_KING; ++id) {
+        int m = std::max(0, TARGET_CHESS[id] - present[id]);
+        if (out_missing) out_missing[id] = m;
+        total += m;
+    }
+    return total;
+}
+
 static inline int16_t compute_alert_level(int16_t v) {
     if (v <= 2) return 0;
     if (v <= 5) return 1;
@@ -55,9 +78,9 @@ static inline bool has_special_effects_enemy(const Unit& u) {
 }
 
 // Forward declarations
-static void deal_damage(BattleState& st, const ScenarioContext& ctx, bool src_is_player, int src_r, int src_c,
-                        bool tgt_is_player, int tgt_r, int tgt_c, int amount, bool is_magic,
-                        bool suppress_black_virus_transform = false);
+static int deal_damage(BattleState& st, const ScenarioContext& ctx, bool src_is_player, int src_r, int src_c,
+                       bool tgt_is_player, int tgt_r, int tgt_c, int amount, bool is_magic,
+                       bool suppress_black_virus_transform = false, int* out_post_shield = nullptr);
 static void process_deaths(BattleState& st, const ScenarioContext& ctx);
 static void resolve_enemy_reactions(BattleState& st, const ScenarioContext& ctx);
 static void on_enemy_spawned(BattleState& st, const ScenarioContext& ctx, int r, int c);
@@ -179,6 +202,7 @@ static inline void clear_unit(Unit& u) {
 
 static inline Unit make_player_unit(CardSlot card, const ScenarioContext& ctx) {
     Unit u{};
+    u.unique_turn = -1;
     if (card.id >= CARD_ENEMY_BASE) {
         uint16_t tid = static_cast<uint16_t>(card.id - CARD_ENEMY_BASE);
         if (tid < ctx.template_count) {
@@ -210,6 +234,7 @@ static inline Unit make_player_unit(CardSlot card, const ScenarioContext& ctx) {
 
 static inline Unit make_enemy_unit(const ScenarioContext& ctx, uint16_t tid, int16_t cd_val) {
     Unit u{};
+    u.unique_turn = -1;
     if (tid == 0 || tid >= ctx.template_count) return u;
     const EnemyTemplate& t = ctx.templates[tid];
     u.id = tid;
@@ -442,10 +467,10 @@ static int before_damage_enemy_mods(BattleState& st, bool src_is_player, int src
     if (!tgt_is_player) {
         uint16_t k = target.kind;
         if (k == EK_BLACK_TLSM || k == EK_WHITE_TLSM || k == EK_ZYRITE_FRAG ||
-            k == EK_LANTERN || k == EK_SOLDIER_B) {
+            k == EK_LANTERN) {
             amount = std::min(amount, 1);
         }
-        if (k == EK_RED_GHST && !is_magic) {
+        if ((k == EK_RED_GHST || k == EK_SOLDIER_B) && !is_magic) {
             amount = std::min(amount, 1);
         }
         if ((k == EK_RED_VIRUS || k == EK_PURPLE_VIRUS) && !src_has_eff) {
@@ -536,15 +561,21 @@ static int before_damage_enemy_mods(BattleState& st, bool src_is_player, int src
                     if (st.player[r][c].id != 0 && !has_special_effects_player(st.player[r][c])) no_eff++;
             if (no_eff != 3) amount = 0;
         }
+    } else if (target.counter > 0) {
+        bool remi_on = false;
+        for (int r = 0; r < BOARD_ROWS; ++r)
+            for (int c = 0; c < BOARD_COLS; ++c)
+                if (st.enemy[r][c].kind == EK_REMI && effects_enabled(st.enemy[r][c])) remi_on = true;
+        if (remi_on) { target.counter--; amount = 0; }
     }
     return std::max(0, amount);
 }
 
-static void deal_damage(BattleState& st, const ScenarioContext& ctx, bool src_is_player, int src_r, int src_c,
-                        bool tgt_is_player, int tgt_r, int tgt_c, int amount, bool is_magic,
-                        bool suppress_black_virus_transform) {
+static int deal_damage(BattleState& st, const ScenarioContext& ctx, bool src_is_player, int src_r, int src_c,
+                       bool tgt_is_player, int tgt_r, int tgt_c, int amount, bool is_magic,
+                       bool suppress_black_virus_transform, int* out_post_shield) {
     Unit& target = tgt_is_player ? st.player[tgt_r][tgt_c] : st.enemy[tgt_r][tgt_c];
-    if (target.id == 0 || target.hp <= 0) return;
+    if (target.id == 0 || target.hp <= 0) return 0;
 
     int dmg = std::max(0, amount);
     if (!tgt_is_player) dmg *= st.dmg_mult;
@@ -554,6 +585,7 @@ static void deal_damage(BattleState& st, const ScenarioContext& ctx, bool src_is
         dmg = std::min(dmg, 1);
     }
     dmg = before_damage_enemy_mods(st, src_is_player, src_r, src_c, tgt_is_player, tgt_r, tgt_c, dmg, is_magic);
+    if (out_post_shield) *out_post_shield = dmg;
     dmg = std::min(dmg, std::max(0, static_cast<int>(target.hp)));
     target.hp = static_cast<int16_t>(target.hp - dmg);
 
@@ -663,6 +695,7 @@ static void deal_damage(BattleState& st, const ScenarioContext& ctx, bool src_is
             }
         }
     }
+    return dmg;
 }
 
 static void attack_target_player(BattleState& st, const ScenarioContext& ctx, int sr, int sc, int tr, int tc, Pattern pat,
@@ -674,19 +707,17 @@ static void attack_target_player(BattleState& st, const ScenarioContext& ctx, in
     if (st.enemy[tr][tc].id == 0) return;
 
     int atk_amt = src.atk;
-    int hp_before = st.enemy[tr][tc].hp;
-    deal_damage(st, ctx, true, sr, sc, false, tr, tc, atk_amt, false, suppress_black_virus_transform);
-    int dealt = hp_before - st.enemy[tr][tc].hp;
+    int behind_r = tr - 1;
+    bool had_behind = (behind_r >= 0 && st.enemy[behind_r][tc].id != 0);
+    int front_dmg = 0;
+    deal_damage(st, ctx, true, sr, sc, false, tr, tc, atk_amt, false, suppress_black_virus_transform, &front_dmg);
 
-    // Rook FRONT_PIERCING double-hit on covered back-row enemy (matches resolver.py:326-348)
-    if (pat == PAT_FRONT_PIERCING && effects_enabled(src)) {
-        int behind_r = tr - 1;
-        if (behind_r >= 0 && st.enemy[behind_r][tc].id != 0) {
-            deal_damage(st, ctx, true, sr, sc, false, behind_r, tc, atk_amt, false, suppress_black_virus_transform);
-            if (src.id == CARD_ROOK && dealt > 0 && st.enemy[behind_r][tc].id != 0 &&
-                st.enemy[behind_r][tc].hp > 0 && effects_enabled(src)) {
-                deal_damage(st, ctx, true, sr, sc, false, behind_r, tc, atk_amt, false, suppress_black_virus_transform);
-            }
+    // chessRook_passive: single hit to originally covered back-row enemy using front post-shield damage
+    // (before HP clamping). Under Checkmate 2x, deal_damage multiplies the passive hit again (4x uncapped,
+    // 2 vs Red.ghst physical cap 1).
+    if (pat == PAT_FRONT_PIERCING && front_dmg > 0 && effects_enabled(src) && had_behind) {
+        if (st.enemy[behind_r][tc].id != 0 && st.enemy[behind_r][tc].hp > 0) {
+            deal_damage(st, ctx, true, sr, sc, false, behind_r, tc, front_dmg, false, suppress_black_virus_transform);
         }
     }
 }
@@ -912,7 +943,7 @@ static void attack_front_enemy(BattleState& st, const ScenarioContext& ctx, int 
             if (enemy.kind == EK_BLUE_WRM && dealt > 0 &&
                 consume_unique_unit(enemy, st.turn_idx)) {
                 for (int pc = 0; pc < BOARD_COLS; ++pc)
-                    if (pc != ec && st.player[er][pc].id != 0)
+                    if ((er != pr || pc != ec) && st.player[er][pc].id != 0)
                         deal_damage(st, ctx, false, er, ec, true, er, pc, 1, true);
             } else if (enemy.kind == EK_CHANDELIER) {
                 enemy.atk = enemy.base_atk;
@@ -1040,9 +1071,11 @@ static void resolve_enemy_manual(BattleState& st, const ScenarioContext& ctx, in
         shuffle_deck(st);
         for (int c = 0; c < BOARD_COLS; ++c) {
             if (st.player[0][c].id != 0) {
-                if (st.deck_n < MAX_ZONE) {
-                    CardSlot cs{st.player[0][c].id, 0, static_cast<uint8_t>((st.player[0][c].flags & UF_EFFECTS_REMOVED) ? 1 : 0)};
-                    st.deck[st.deck_n++] = cs;
+                CardSlot cs{st.player[0][c].id, 0, static_cast<uint8_t>((st.player[0][c].flags & UF_EFFECTS_REMOVED) ? 1 : 0)};
+                if (st.player[0][c].flags & (UF_VOLATILE | UF_ABILITY)) {
+                    if (st.void_n < MAX_ZONE) st.void_zone[st.void_n++] = cs;
+                } else {
+                    if (st.deck_n < MAX_ZONE) st.deck[st.deck_n++] = cs;
                 }
                 clear_unit(st.player[0][c]);
             }
@@ -1132,6 +1165,10 @@ static void resolve_enemy_manual(BattleState& st, const ScenarioContext& ctx, in
             if (has_special_effects_player(pu)) { pu.flags |= UF_EFFECTS_REMOVED; pu.counter = 0; }
             else { pu.hp = 0; }
         }
+    } else if (k == EK_TREASURE) {
+        int cnt = std::max<int>(1, e.counter);
+        for (int i = 0; i < cnt; ++i) spawn_enemy_by_kind(st, ctx, EK_CURSE);
+        e.counter = static_cast<int16_t>(std::min<int>(8, e.counter + 1));
     } else {
         attack_front_enemy(st, ctx, er, ec, -1, std::max<int>(1, e.attack_hits), false, false);
     }
@@ -1140,6 +1177,21 @@ static void resolve_enemy_manual(BattleState& st, const ScenarioContext& ctx, in
 static inline void start_wave(BattleState& st, const ScenarioContext& ctx, int w_idx) {
     if (w_idx < 0 || w_idx >= ctx.wave_count) return;
     const WaveSpec& w = ctx.waves[w_idx];
+    bool nav_wave = false;
+    for (int i = 0; i < w.spawn_count; ++i) {
+        const SpawnSpec& sp = w.spawns[i];
+        if (sp.template_id < ctx.template_count && ctx.templates[sp.template_id].kind == EK_NAVIGATION) {
+            nav_wave = true;
+            break;
+        }
+    }
+    if (nav_wave) {
+        // Route selector appears: Alert is cleared first; choosing the route
+        // is one action, so the post-choice state starts at Alert 1.
+        st.alert_val = 0;
+        st.alert_level = 0;
+        st.alert_warning = 0;
+    }
     for (int i = 0; i < w.spawn_count; ++i) {
         const SpawnSpec& sp = w.spawns[i];
         int r = sp.row, c = sp.col;
@@ -1162,8 +1214,17 @@ static inline void start_wave(BattleState& st, const ScenarioContext& ctx, int w
             cd = static_cast<int16_t>(std::max(0, static_cast<int>(base_cd) - static_cast<int>(st.alert_level) * ctx.alert_cd_red_per_level));
         }
         if (t.kind == EK_CORRUPTED_BIT) cd = 3;
+        if (t.kind == EK_NAVIGATION) {
+            // Born at 6; the route-choice action ticks it to 5.
+            cd = 5;
+        }
         st.enemy[r][c] = make_enemy_unit(ctx, sp.template_id, cd);
         on_enemy_spawned(st, ctx, r, c);
+    }
+    if (nav_wave) {
+        st.alert_val = 1;
+        st.alert_level = compute_alert_level(1);
+        st.alert_warning = 0;
     }
 }
 
@@ -1254,7 +1315,8 @@ static void resolve_player_manual(BattleState& st, const ScenarioContext& ctx, i
 }
 
 // Execute one legal action in-place (mirrors env.py:search_step)
-static bool step_action(BattleState& st, const ScenarioContext& ctx, const Action& act) {
+static bool step_action(BattleState& st, const ScenarioContext& ctx, const Action& act,
+                        bool stop_after_player = false) {
     if (st.terminal) return false;
     bool consumes_turn = true;
 
@@ -1306,36 +1368,46 @@ static bool step_action(BattleState& st, const ScenarioContext& ctx, const Actio
             }
             // INIT effects
             pu = st.player[act.b][act.c];
-            if (pu.id == CARD_KING) {
-                if (st.trash_n > 0) {
-                    pu.atk = static_cast<int16_t>(pu.atk + std::min<int>(st.trash_n, 20));
-                    for (int i = 0; i < st.trash_n && st.deck_n < MAX_ZONE; ++i) st.deck[st.deck_n++] = st.trash[i];
-                    st.trash_n = 0;
-                    // Restore voided chess deck cards
-                    int wv = 0;
-                    for (int i = 0; i < st.void_n; ++i) {
-                        if (is_chess_card(st.void_zone[i].id) && st.deck_n < MAX_ZONE)
-                            st.deck[st.deck_n++] = st.void_zone[i];
-                        else
-                            st.void_zone[wv++] = st.void_zone[i];
+            if ((pu.flags & UF_EFFECTS_REMOVED) == 0) {
+                if (pu.id == CARD_KING) {
+                    int missing[7] = {};
+                    int miss_total = count_missing_chess_cards(st, missing);
+                    if (st.trash_n > 0 || miss_total > 0) {
+                        pu.atk = static_cast<int16_t>(pu.atk + std::min<int>(st.trash_n, 20));
+                        st.trash_n = 0;
+                        // Remove restored chess cards from void; keep non-deck tokens (Checkmate, Black.virus)
+                        int wv = 0;
+                        for (int i = 0; i < st.void_n; ++i) {
+                            if (!is_chess_card(st.void_zone[i].id))
+                                st.void_zone[wv++] = st.void_zone[i];
+                        }
+                        st.void_n = static_cast<uint8_t>(wv);
+                        for (int i = 0; i < st.deck_n; ++i) {
+                            st.deck[i].hand_hp = 0;
+                            st.deck[i].flags = 0;
+                        }
+                        for (int id = CARD_PAWN; id <= CARD_KING; ++id) {
+                            for (int k = 0; k < missing[id] && st.deck_n < MAX_ZONE; ++k) {
+                                st.deck[st.deck_n++] = CardSlot{static_cast<uint16_t>(id), 0, 0};
+                            }
+                        }
+                        shuffle_deck(st);
+                        int to_draw = std::max(0, static_cast<int>(ctx.starting_hand_size) - static_cast<int>(st.hand_n));
+                        draw_cards(st, ctx, to_draw);
                     }
-                    st.void_n = static_cast<uint8_t>(wv);
-                    shuffle_deck(st);
-                    int to_draw = std::max(0, static_cast<int>(ctx.starting_hand_size) - static_cast<int>(st.hand_n));
-                    draw_cards(st, ctx, to_draw);
+                } else if (pu.id == CARD_KNIGHT) {
+                    uint8_t ts[4];
+                    if (legal_targets_for_pattern(st, act.b, act.c, PAT_FRONT, ts) > 0) {
+                        attack_target_player(st, ctx, act.b, act.c, ts[0] / BOARD_COLS, ts[0] % BOARD_COLS, PAT_FRONT);
+                    }
+                } else if (pu.id == CARD_BISHOP) {
+                    for (int rr = 0; rr < BOARD_ROWS; ++rr)
+                        for (int cc = 0; cc < BOARD_COLS; ++cc)
+                            if (st.player[rr][cc].id != 0)
+                                st.player[rr][cc].hp = std::min(st.player[rr][cc].max_hp, static_cast<int16_t>(st.player[rr][cc].hp + 1));
+                } else if (pu.id == CARD_QUEEN) {
+                    resolve_queen_init(st, ctx, act.b, act.c);
                 }
-            } else if (pu.id == CARD_KNIGHT) {
-                uint8_t ts[4];
-                if (legal_targets_for_pattern(st, act.b, act.c, PAT_FRONT, ts) > 0) {
-                    attack_target_player(st, ctx, act.b, act.c, ts[0] / BOARD_COLS, ts[0] % BOARD_COLS, PAT_FRONT);
-                }
-            } else if (pu.id == CARD_BISHOP) {
-                for (int rr = 0; rr < BOARD_ROWS; ++rr)
-                    for (int cc = 0; cc < BOARD_COLS; ++cc)
-                        if (st.player[rr][cc].id != 0)
-                            st.player[rr][cc].hp = std::min(st.player[rr][cc].max_hp, static_cast<int16_t>(st.player[rr][cc].hp + 1));
-            } else if (pu.id == CARD_QUEEN) {
-                resolve_queen_init(st, ctx, act.b, act.c);
             }
 
             CardBase cb = get_card_base(card.id);
@@ -1382,9 +1454,10 @@ static bool step_action(BattleState& st, const ScenarioContext& ctx, const Actio
         case ACT_MOVE_PROGRAM: {
             int sr = act.a / BOARD_COLS, sc = act.a % BOARD_COLS;
             if (st.player[sr][sc].id == 0 || act.b >= BOARD_ROWS || act.c >= BOARD_COLS) return false;
-            if (st.player[act.b][act.c].id != 0) return false;
-            st.player[act.b][act.c] = st.player[sr][sc];
-            clear_unit(st.player[sr][sc]);
+            if (sr == static_cast<int>(act.b) && sc == static_cast<int>(act.c)) return false;
+            Unit moved_copy = st.player[sr][sc];
+            st.player[sr][sc] = st.player[act.b][act.c];
+            st.player[act.b][act.c] = moved_copy;
             // on_card_moved hooks
             Unit& moved = st.player[act.b][act.c];
             for (int r = BOARD_ROWS - 1; r >= 0; --r) {
@@ -1530,6 +1603,10 @@ static bool step_action(BattleState& st, const ScenarioContext& ctx, const Actio
     process_deaths(st, ctx);
     resolve_enemy_reactions(st, ctx);
 
+    // Damage-measurement mode: stop after the player's action and immediate
+    // reactions, before decrementing Alert/countdowns or running the enemy turn.
+    if (stop_after_player) return true;
+
     // End player turn
     if (consumes_turn && !st.terminal) {
         // Alert end-of-turn
@@ -1665,8 +1742,12 @@ static int gen_legal_actions(const BattleState& st, const ScenarioContext& ctx, 
             for (int c = 0; c < BOARD_COLS; ++c) {
                 if (st.player[r][c].id == 0) continue;
                 uint8_t scell = static_cast<uint8_t>(r * BOARD_COLS + c);
-                for (int e = 0; e < en && n < MAX_LEGAL_ACTIONS; ++e)
-                    out[n++] = {ACT_MOVE_PROGRAM, scell, empty[e][0], empty[e][1]};
+                for (uint8_t dr = 0; dr < BOARD_ROWS && n < MAX_LEGAL_ACTIONS; ++dr) {
+                    for (uint8_t dc = 0; dc < BOARD_COLS && n < MAX_LEGAL_ACTIONS; ++dc) {
+                        if (dr == r && dc == c) continue;
+                        out[n++] = {ACT_MOVE_PROGRAM, scell, dr, dc};
+                    }
+                }
             }
         }
     }

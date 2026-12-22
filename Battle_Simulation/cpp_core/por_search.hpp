@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <deque>
 #include <unordered_set>
 #include <vector>
 
@@ -15,8 +16,10 @@
 
 namespace qp {
 
-static constexpr double VAL_MIN = -5000.0;
-static constexpr double VAL_MAX = 5000.0;
+static constexpr double VAL_MIN = -50000.0;
+static constexpr double VAL_MAX = 50000.0;
+static constexpr double NONTERM_VAL_MIN = -25000.0;
+static constexpr double NONTERM_VAL_MAX = 25000.0;
 
 static inline bool is_virus_kind(uint16_t k) {
     return k == EK_BLACK_VIRUS || k == EK_BLUE_VIRUS || k == EK_PURPLE_VIRUS;
@@ -58,7 +61,7 @@ static inline bool is_capped_boss_burst_wasted(const BattleState& st) {
 static inline bool is_draw_action(const BattleState& st, const Action& act) {
     if (act.type == ACT_TURN_DRAW || act.type == ACT_MANUAL_FROM_TRASH) return true;
     if (act.type == ACT_PLAY_CARD && act.a < st.hand_n) {
-        if (st.hand[act.a].id == CARD_KING && st.trash_n > 0) return true;
+        if (st.hand[act.a].id == CARD_KING && (st.trash_n > 0 || count_missing_chess_cards(st) > 0)) return true;
     } else if (act.type == ACT_MANUAL_EFFECT) {
         int sr = act.a / BOARD_COLS, sc = act.a % BOARD_COLS;
         if (st.player[sr][sc].id == CARD_KING) return true;
@@ -71,7 +74,8 @@ static inline bool is_draw_action(const BattleState& st, const Action& act) {
 }
 
 static inline bool is_king_reload_action(const BattleState& st, const Action& act) {
-    return act.type == ACT_PLAY_CARD && act.a < st.hand_n && st.hand[act.a].id == CARD_KING && st.trash_n > 0;
+    return act.type == ACT_PLAY_CARD && act.a < st.hand_n && st.hand[act.a].id == CARD_KING &&
+           (st.trash_n > 0 || count_missing_chess_cards(st) > 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -250,7 +254,7 @@ struct VisitedTable {
 // ---------------------------------------------------------------------------
 // 2. Parameterized Public Tactical Evaluation + Crisis Detection + Pareto Vector
 // ---------------------------------------------------------------------------
-static constexpr int NUM_EVAL_FEATURES = 53;
+static constexpr int NUM_EVAL_FEATURES = 54;
 
 struct EvalWeights {
     double feat[NUM_EVAL_FEATURES];
@@ -319,6 +323,7 @@ static inline const EvalWeights& default_eval_weights() {
         -140.0,    // 50: king_crowded_board (King on board + ally_cnt>=5 in Sector 2/3 -> Guillotine trap!)
         0.0,       // 51: guillotine_cnt (mechanics-derived counter source, default weight fitted later)
         0.0,       // 52: rook_front_atk (unsilenced Rooks in the front row; front Rooks get the physical damage cap and take the hits that grow ATK)
+        0.0,       // 53: no_king_board_value (default positive player-board value when King is not in hand)
     }, -350.0, 0.35, 0.50, 0.30, 0.55, 0.55, 0.0};
     return w;
 }
@@ -488,6 +493,21 @@ static inline void extract_public_features(const BattleState& st, double* phi) {
     if (st.trash_n >= 4 && st.deck_n <= 3) {
         for (int i = 0; i < st.hand_n; ++i) if (st.hand[i].id == CARD_KING) phi[48] += 1.0;
     }
+    // No-King-in-hand board value: the default piece-value contribution of the
+    // player's board.  The new feature's weight is 0 by default; a positive
+    // weight increases board value only when the King is not in hand.
+    bool king_in_hand = false;
+    for (int i = 0; i < st.hand_n; ++i) {
+        if (st.hand[i].id == CARD_KING) { king_in_hand = true; break; }
+    }
+    if (!king_in_hand) {
+        const EvalWeights& dw = default_eval_weights();
+        double bv = 0.0;
+        bv += phi[14] * dw.feat[14] + phi[15] * dw.feat[15] + phi[16] * dw.feat[16];
+        bv += phi[18] * dw.feat[18] + phi[19] * dw.feat[19] + phi[20] * dw.feat[20] + phi[21] * dw.feat[21];
+        bv += phi[22] * dw.feat[22] + phi[23] * dw.feat[23] + phi[52] * dw.feat[52];
+        phi[53] = bv;
+    }
 }
 
 static inline double public_value(const BattleState& st, const EvalWeights& w = default_eval_weights()) {
@@ -498,7 +518,58 @@ static inline double public_value(const BattleState& st, const EvalWeights& w = 
     for (int i = 0; i < NUM_EVAL_FEATURES; ++i) {
         score += phi[i] * w.feat[i];
     }
-    return std::max(VAL_MIN, std::min(VAL_MAX, score));
+    return std::max(NONTERM_VAL_MIN, std::min(NONTERM_VAL_MAX, score));
+}
+
+// Non-threat value helper: EvalWeights minus instantaneous Alert features (5, 6, 8, 9),
+// preserving feature 7 (alert_penalties_taken) so taking an alert penalty is never rewarded.
+static inline double non_threat_value(const BattleState& st, const EvalWeights& w) {
+    if (st.terminal) return (st.result == 1) ? VAL_MAX : VAL_MIN;
+    double phi[NUM_EVAL_FEATURES];
+    extract_public_features(st, phi);
+    double score = w.value_bias;
+    for (int i = 0; i < NUM_EVAL_FEATURES; ++i) {
+        if (i == 5 || i == 6 || i == 8 || i == 9) continue;
+        score += phi[i] * w.feat[i];
+    }
+    return std::max(NONTERM_VAL_MIN, std::min(NONTERM_VAL_MAX, score));
+}
+
+static inline bool is_safe_passive_cache_or_nav(uint16_t k) {
+    return k == EK_CRYPT_CACHE || k == EK_NAVIGATION || k == EK_CORRUPTED_BIT;
+}
+
+// Returns 1 if wave wi is a Navigation route selector (resets Alert to 1),
+// 2 if wave wi is a CorruptedBit waystone (clears Alert to 0), 0 otherwise.
+static inline int wave_clears_alert_on_entry(const ScenarioContext& ctx, int wi) {
+    if (wi < 0 || wi >= ctx.wave_count) return 0;
+    const WaveSpec& ws = ctx.waves[wi];
+    if (ws.spawn_count <= 0) return 0;
+    bool all_nav = true;
+    bool all_bit = true;
+    for (int si = 0; si < ws.spawn_count; ++si) {
+        const uint16_t tid = ws.spawns[si].template_id;
+        if (tid >= ctx.template_count) return 0;
+        const uint16_t k = ctx.templates[tid].kind;
+        if (k != EK_NAVIGATION) all_nav = false;
+        if (k != EK_CORRUPTED_BIT) all_bit = false;
+    }
+    if (all_nav) return 1;
+    if (all_bit) return 2;
+    return 0;
+}
+
+static inline bool wave_is_special_no_next(const ScenarioContext& ctx, int wi) {
+    if (wi < 0 || wi >= ctx.wave_count) return false;
+    const WaveSpec& ws = ctx.waves[wi];
+    if (ws.spawn_count <= 0) return false;
+    for (int si = 0; si < ws.spawn_count; ++si) {
+        const uint16_t tid = ws.spawns[si].template_id;
+        if (tid >= ctx.template_count) return false;
+        const uint16_t k = ctx.templates[tid].kind;
+        if (k != EK_NAVIGATION && k != EK_CORRUPTED_BIT && k != EK_CRYPT_CACHE) return false;
+    }
+    return true;
 }
 
 static inline bool is_crisis_state(const BattleState& st) {
@@ -530,7 +601,7 @@ struct ParetoVec {
     int16_t v[11];
 };
 
-static inline ParetoVec compute_pareto_vec(const BattleState& st) {
+static inline ParetoVec compute_pareto_vec(const BattleState& st, bool ignore_safe_alert = false) {
     int16_t rook_cnt = 0, rook_atk = 0, rook_hp = 0;
     int16_t king_safe = 0;
     for (int r = 0; r < BOARD_ROWS; ++r) {
@@ -559,10 +630,14 @@ static inline ParetoVec compute_pareto_vec(const BattleState& st) {
             if (e.cd >= 0 && e.cd <= 1) cd1 = static_cast<int16_t>(cd1 + std::max<int16_t>(0, e.atk));
         }
 
+    int16_t alert_dim = (ignore_safe_alert && !st.alert_warning && st.alert_penalties_taken == 0)
+                            ? static_cast<int16_t>(0)
+                            : static_cast<int16_t>(-st.alert_val);
+
     return {{
         st.wave_idx,
         st.player_hp,
-        static_cast<int16_t>(-st.alert_val),
+        alert_dim,
         st.ability_charge,
         rook_cnt,
         rook_atk,
@@ -625,6 +700,22 @@ static inline bool col_has_boss(const BattleState& st, int col) {
     return false;
 }
 
+static inline bool has_safe_virus_clearer(const BattleState& st) {
+    if (st.deck_n > 0) return true;
+    for (int i = 0; i < st.hand_n; ++i) {
+        if (is_chess_card(st.hand[i].id) && st.hand[i].id != CARD_ROOK) return true;
+    }
+    for (int r = 0; r < BOARD_ROWS; ++r) {
+        for (int c = 0; c < BOARD_COLS; ++c) {
+            const Unit& u = st.player[r][c];
+            if (u.id != 0 && u.id != CARD_ROOK && u.id != CARD_KING && (u.atk > 0 || u.id == CARD_QUEEN)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 static inline bool mechanism_unreach_prune(const BattleState& st, const Action& act, int last_move_src) {
     if (act.type == ACT_NORMAL_ATTACK) {
         int sr = act.a / BOARD_COLS, sc = act.a % BOARD_COLS;
@@ -632,28 +723,51 @@ static inline bool mechanism_unreach_prune(const BattleState& st, const Action& 
         const Unit& s = st.player[sr][sc];
         const Unit& t = st.enemy[tr][tc];
         if (s.atk <= 0) return true;
-        if ((s.id == CARD_ROOK || s.id == CARD_KING) && is_virus_kind(t.kind)) return true;
+        if (s.id == CARD_KING && is_virus_kind(t.kind)) return true;
+        if (s.id == CARD_ROOK && is_virus_kind(t.kind) && has_safe_virus_clearer(st)) return true;
         // Rook pierces the entire column: never pierce through a front enemy into a back-row Virus!
-        if (s.id == CARD_ROOK && !(s.flags & UF_EFFECTS_REMOVED) && col_has_live_virus(st, tc) && !col_has_boss(st, tc)) return true;
+        if (s.id == CARD_ROOK && !(s.flags & UF_EFFECTS_REMOVED) && col_has_live_virus(st, tc) && !col_has_boss(st, tc) && has_safe_virus_clearer(st)) return true;
         if (t.kind == EK_GRIFFIN && t.counter == 0 && effects_enabled(t)) return true;
     } else if (act.type == ACT_PLAY_CHECKMATE) {
         if (is_capped_boss_burst_wasted(st)) return true;
-        bool only_bit = true, any_e = false;
+        bool only_passive = true, any_e = false;
         for (int r = 0; r < BOARD_ROWS; ++r)
             for (int c = 0; c < BOARD_COLS; ++c)
                 if (st.enemy[r][c].id != 0) {
                     any_e = true;
-                    if (st.enemy[r][c].kind != EK_CORRUPTED_BIT) only_bit = false;
+                    if (!is_safe_passive_cache_or_nav(st.enemy[r][c].kind)) only_passive = false;
                 }
-        if (any_e && only_bit) return true;
-        // Never fire PLAY_CHECKMATE if an unsilenced high-ATK Rook would pierce a live Virus in its column (unless killing a Boss)!
-        for (int r = 0; r < BOARD_ROWS; ++r)
+        if (any_e && only_passive) return true;
+        bool has_manual_attacker = false;
+        for (int r = 0; r < BOARD_ROWS && !has_manual_attacker; ++r) {
             for (int c = 0; c < BOARD_COLS; ++c) {
                 const Unit& u = st.player[r][c];
-                if (u.id == CARD_ROOK && !(u.flags & UF_EFFECTS_REMOVED) && u.atk >= 5 && col_has_live_virus(st, c) && !col_has_boss(st, c)) {
-                    return true;
+                if (u.id != 0 && effects_enabled(u) && (u.flags & UF_HAS_MANUAL) &&
+                    u.id != CARD_KING && (u.id == CARD_QUEEN || u.atk > 0)) {
+                    Pattern pat = manual_pattern_of(u.id);
+                    if (pat == PAT_ALL_ENEMIES) {
+                        has_manual_attacker = true;
+                        break;
+                    }
+                    uint8_t ts[10];
+                    if (legal_targets_for_pattern(st, r, c, pat, ts) > 0) {
+                        has_manual_attacker = true;
+                        break;
+                    }
                 }
             }
+        }
+        if (!has_manual_attacker) return true;
+        // Never fire PLAY_CHECKMATE if an unsilenced high-ATK Rook would pierce a live Virus in its column (unless killing a Boss or no safer clearer exists)!
+        if (has_safe_virus_clearer(st)) {
+            for (int r = 0; r < BOARD_ROWS; ++r)
+                for (int c = 0; c < BOARD_COLS; ++c) {
+                    const Unit& u = st.player[r][c];
+                    if (u.id == CARD_ROOK && !(u.flags & UF_EFFECTS_REMOVED) && u.atk >= 5 && col_has_live_virus(st, c) && !col_has_boss(st, c)) {
+                        return true;
+                    }
+                }
+        }
     } else if (act.type == ACT_EXECUTE_ROW) {
         int r = act.a;
         for (int c = 0; c < BOARD_COLS; ++c) {
@@ -664,9 +778,45 @@ static inline bool mechanism_unreach_prune(const BattleState& st, const Action& 
     } else if (act.type == ACT_MOVE_PROGRAM) {
         if (last_move_src >= 0 && static_cast<int>(act.a) == last_move_src) return true;
         int sr = act.a / BOARD_COLS, sc = act.a % BOARD_COLS;
+        int dcell = static_cast<int>(act.b) * BOARD_COLS + static_cast<int>(act.c);
         const Unit& s = st.player[sr][sc];
-        if (s.id == CARD_KING && act.b == 1 && count_enemy_units(st) > 0) return true;
+        const Unit& dst = st.player[act.b][act.c];
+        if (((s.id == CARD_KING && act.b == 1) || (dst.id == CARD_KING && sr == 1)) && count_enemy_units(st) > 0) return true;
+        if (dst.id != 0 &&
+            dst.id == s.id && dst.kind == s.kind && dst.atk == s.atk &&
+            dst.hp == s.hp && dst.max_hp == s.max_hp && dst.counter == s.counter && dst.flags == s.flags) {
+            return true;
+        }
+        if (dst.id != 0) {
+            bool key_piece = (s.id == CARD_ROOK || dst.id == CARD_ROOK ||
+                              s.id == CARD_KING || dst.id == CARD_KING ||
+                              s.id == CARD_QUEEN || dst.id == CARD_QUEEN);
+            if (!key_piece) {
+                bool imminent_col = false;
+                for (int er = 0; er < BOARD_ROWS; ++er) {
+                    const Unit& e1 = st.enemy[er][sc];
+                    const Unit& e2 = st.enemy[er][act.c];
+                    if ((e1.id != 0 && e1.atk > 0 && e1.cd >= 0 && e1.cd <= 1) ||
+                        (e2.id != 0 && e2.atk > 0 && e2.cd >= 0 && e2.cd <= 1)) {
+                        imminent_col = true;
+                        break;
+                    }
+                }
+                if (!imminent_col) return true;
+            }
+        }
         if (s.id == CARD_PAWN && s.atk <= 1) return true;
+        if (s.id == CARD_CHECKMATE) {
+            bool blocks_imminent = false;
+            for (int er = 0; er < BOARD_ROWS; ++er) {
+                const Unit& e = st.enemy[er][act.c];
+                if (e.id != 0 && e.atk > 0 && e.cd >= 0 && e.cd <= 1) {
+                    blocks_imminent = true;
+                    break;
+                }
+            }
+            if (!blocks_imminent) return true;
+        }
         // Against Decima.dark, every player move teleports Decima & revives enemy trash!
         // Only allow moving a high-ATK Rook directly into Decima's column for burst alignment.
         int dec_col = -1;
@@ -676,6 +826,20 @@ static inline bool mechanism_unreach_prune(const BattleState& st, const Action& 
         if (dec_col >= 0) {
             bool is_aligning_rook = (s.id == CARD_ROOK && s.atk >= 6 && sc != dec_col && static_cast<int>(act.c) == dec_col);
             if (!is_aligning_rook) return true;
+        } else if (dst.id != 0 &&
+                   !(dst.id == CARD_PAWN && dst.atk <= 1) &&
+                   dst.id != CARD_CHECKMATE &&
+                   last_move_src != dcell) {
+            bool has_move_target_effect = false;
+            for (int er = 0; er < BOARD_ROWS && !has_move_target_effect; ++er)
+                for (int ec = 0; ec < BOARD_COLS; ++ec) {
+                    const Unit& e = st.enemy[er][ec];
+                    if (e.id != 0 && effects_enabled(e) && (e.kind == EK_BLACK_THORNS || e.kind == EK_PREDATOR)) {
+                        has_move_target_effect = true;
+                        break;
+                    }
+                }
+            if (!has_move_target_effect && static_cast<int>(act.a) > dcell) return true;
         }
     } else if (act.type == ACT_PLAY_CARD && act.a < st.hand_n) {
         if (st.hand[act.a].id == CARD_KING && act.b == 1) {
@@ -690,8 +854,9 @@ static inline bool mechanism_unreach_prune(const BattleState& st, const Action& 
         int tr = act.b / BOARD_COLS, tc = act.b % BOARD_COLS;
         const Unit& s = st.player[sr][sc];
         const Unit& t = st.enemy[tr][tc];
-        if ((s.id == CARD_ROOK || s.id == CARD_KING) && is_virus_kind(t.kind)) return true;
-        if (s.id == CARD_ROOK && !(s.flags & UF_EFFECTS_REMOVED) && col_has_live_virus(st, tc) && !col_has_boss(st, tc)) return true;
+        if (s.id == CARD_KING && is_virus_kind(t.kind)) return true;
+        if (s.id == CARD_ROOK && is_virus_kind(t.kind) && has_safe_virus_clearer(st)) return true;
+        if (s.id == CARD_ROOK && !(s.flags & UF_EFFECTS_REMOVED) && col_has_live_virus(st, tc) && !col_has_boss(st, tc) && has_safe_virus_clearer(st)) return true;
         if (t.kind == EK_GRIFFIN && t.counter == 0 && effects_enabled(t)) return true;
     }
     return false;
@@ -896,6 +1061,25 @@ struct SearchConfig {
     int tree_branch_width;
     int tree_depth_limit;
     int future_chance_depth;   // >0 = extend next-wave chance rollouts to value future stages
+    uint8_t always_cvar;       // 1 = run crisis multi-world CVaR even outside crisis states
+    // Conditional safe-draw dominance: while the enemy is not attacking and a
+    // direct attack is available, draw-then-attack strictly dominates the
+    // direct attack.  The normal time suppression is restored everywhere else.
+    uint8_t safe_draw_dominance;
+    int safe_draw_min_cd;
+    int safe_draw_max_enemy_atk;
+    double safe_draw_time_scale;
+    uint8_t safe_draw_prune_attack;
+    int safe_draw_alert_margin;
+    // Future-state dominance: if the operation to a wave-clear state T makes
+    // non-threat (original weights minus Alert features) >= current, and the
+    // next route-selector clears Alert, the operation is strictly dominant.
+    uint8_t dominance_prune;
+    // Effective-threat protection in the cross-layer Pareto table is disabled
+    // above this Alert value (default 7; tunable for later sweeps).
+    int effective_threat_alert_threshold;
+    // Do not settle/commit dominance until this many BFS layers have elapsed.
+    int dominance_shallow_window;
 };
 
 struct SearchOutcome {
@@ -953,10 +1137,11 @@ struct FrontierNode {
     TreeSleepSet sleep;
 };
 
-static inline int pareto_prune_vec(std::vector<FrontierNode>& nodes, bool bucket_by_enemy) {
+static inline int pareto_prune_vec(std::vector<FrontierNode>& nodes, bool bucket_by_enemy,
+                                   bool ignore_safe_alert = false) {
     if (nodes.size() <= 1) return 0;
     for (auto& nd : nodes) {
-        nd.pvec = compute_pareto_vec(nd.st);
+        nd.pvec = compute_pareto_vec(nd.st, ignore_safe_alert);
         nd.enemy_hash = bucket_by_enemy ? enemy_board_hash(nd.st) : static_cast<uint64_t>(nd.st.wave_idx);
     }
     std::sort(nodes.begin(), nodes.end(), [](const FrontierNode& a, const FrontierNode& b) {
@@ -1021,6 +1206,35 @@ static inline bool step_action_zero_leak(const BattleState& src, const ScenarioC
     };
     out_ch = (eval_clean(w0) <= eval_clean(w1)) ? w0 : w1;
     return true;
+}
+
+// Danger ordering for selecting the high-risk tail from the CURRENT stage's
+// selected route-option pools (A4-valid only).  No generic/old-Sector units.
+static inline int high_risk_priority(uint16_t kind) {
+    switch (kind) {
+        case EK_GUILLOTINE: return 100;
+        case EK_MINE: return 95;
+        case EK_PATHOGEN: return 90;
+        case EK_VENOM: return 88;
+        case EK_RED_GHST: return 85;
+        case EK_PREDATOR: return 83;
+        case EK_RAILGUN: return 80;
+        case EK_OBSERVER: return 78;
+        case EK_TRANCE: return 75;
+        case EK_MIASMA: return 72;
+        case EK_DISRUPTOR: return 70;
+        case EK_INTERCEPTOR: return 68;
+        case EK_ARTILLERY: return 66;
+        case EK_CHANDELIER: return 62;
+        case EK_GUARDIAN: return 60;
+        case EK_BLUE_VIRUS: case EK_BLACK_VIRUS: return 55;
+        case EK_DAGGERS: return 50;
+        case EK_ZOMBIE: return 45;
+        case EK_WHITE_TLSM: return 40;
+        case EK_RED_WRM: case EK_BLUE_WRM: return 32;
+        case EK_RED_VIRUS: case EK_PURPLE_VIRUS: return 30;
+        default: return 20;
+    }
 }
 
 // Forward declaration for cross-wave anonymous enemy-archetype chance node
@@ -1112,8 +1326,11 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
                                               int& nodes_acc, const EvalWeights& ew,
                                               int rollout_depth, int rollout_beam, int num_threads) {
     int next_w = static_cast<int>(post_clear_clean.wave_idx);
-    // Boss waves in 21-wave A4 layout: W8(idx 7), W15(idx 14), W21(idx 20)
-    bool is_boss_next = (next_w == 7 || next_w == 14 || next_w == 20);
+    // Boss waves: legacy 21-wave layout W8/W15/W21 (idx 7/14/20) and native
+    // 25-wave layout (section0 + 3 Navigation selectors + 3 stages):
+    // stage Boss indices 9 / 17 / 24.
+    bool is_boss_next = (ctx.wave_count == 21 && (next_w == 7 || next_w == 14 || next_w == 20)) ||
+                        (ctx.wave_count == 25 && (next_w == 9 || next_w == 17 || next_w == 24));
     const uint64_t base_h = public_canonical_hash(post_clear_clean, false);
     const int r_depth = std::max(1, rollout_depth);
     const int r_beam = std::max(4, rollout_beam);
@@ -1139,17 +1356,112 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
     };
 
     double e_blend = ew.enemy_chance_blend;
-    // Detect Boss wave from public boss-flag metadata (boss waves are public in-game; normal waves stay strictly hidden!)
-    bool has_public_boss_wave = false;
-    if (!ctx.strict_no_future_map && next_w >= 0 && next_w < ctx.wave_count) {
-        const WaveSpec& ws = ctx.waves[next_w];
+    // Detect the current stage's end Boss from public boss-flag metadata.  The
+    // Boss room's positions and types are public in-game, including when the
+    // immediately following public wave is the CorruptedBit waystone (the
+    // "second wave before the Boss" must still see the public Boss room).
+    auto wave_has_public_boss = [&](int wi) -> bool {
+        if (wi < 0 || wi >= ctx.wave_count) return false;
+        const WaveSpec& ws = ctx.waves[wi];
         for (int si = 0; si < ws.spawn_count; ++si) {
             uint16_t tid = ws.spawns[si].template_id;
-            if (tid < ctx.template_count && (ctx.templates[tid].flags & UF_IS_BOSS)) {
-                has_public_boss_wave = true;
-                break;
-            }
+            if (tid < ctx.template_count && (ctx.templates[tid].flags & UF_IS_BOSS)) return true;
         }
+        return false;
+    };
+    auto wave_is_waystone = [&](int wi) -> bool {
+        if (wi < 0 || wi >= ctx.wave_count) return false;
+        const WaveSpec& ws = ctx.waves[wi];
+        if (ws.spawn_count <= 0) return false;
+        for (int si = 0; si < ws.spawn_count; ++si) {
+            uint16_t tid = ws.spawns[si].template_id;
+            if (tid >= ctx.template_count || ctx.templates[tid].kind != EK_CORRUPTED_BIT) return false;
+        }
+        return true;
+    };
+    bool has_public_boss_wave = false;
+    bool boss_after_waystone = false;
+    int public_boss_w = next_w;
+    if (!ctx.strict_no_future_map && next_w >= 0 && next_w < ctx.wave_count) {
+        if (wave_has_public_boss(next_w)) {
+            has_public_boss_wave = true;
+        } else if (wave_is_waystone(next_w) && wave_has_public_boss(next_w + 1)) {
+            has_public_boss_wave = true;
+            public_boss_w = next_w + 1;
+            boss_after_waystone = true;
+        }
+    }
+    auto wave_is_navigation = [&](int wi) -> bool {
+        if (wi < 0 || wi >= ctx.wave_count) return false;
+        const WaveSpec& ws = ctx.waves[wi];
+        if (ws.spawn_count <= 0) return false;
+        for (int si = 0; si < ws.spawn_count; ++si) {
+            uint16_t tid = ws.spawns[si].template_id;
+            if (tid >= ctx.template_count || ctx.templates[tid].kind != EK_NAVIGATION) return false;
+        }
+        return true;
+    };
+    if (!ctx.strict_no_future_map && next_w >= 0 && next_w < ctx.wave_count &&
+        wave_is_navigation(next_w)) {
+        // Public route-selector wave: its appearance clears Alert; selecting a
+        // route is one action (Alert 1, Navigation countdown 6 -> 5).  The
+        // route options for a future stage remain hidden (placeholder).
+        const int bm = (r_depth >= 2 && num_threads > 1) ? std::min(4, num_threads) : 2;
+        const int bd = std::max(4, r_depth + 2);
+        double scores[4] = {VAL_MIN, VAL_MIN, VAL_MIN, VAL_MIN};
+        double weights[4] = {};
+        int par_nodes = 0;
+        #pragma omp parallel for num_threads(bm) reduction(+:par_nodes) if(num_threads > 1 && r_depth >= 2)
+        for (int i = 0; i < bm; ++i) {
+            BattleState w = clone_and_scrub(post_clear_clean, base_h ^ (0x6A09e667f3bcc909ULL + 1019ULL * static_cast<uint64_t>(i)), 0);
+            std::memset(w.enemy, 0, sizeof(w.enemy));
+            w.wave_idx = static_cast<int16_t>(next_w);
+            start_wave(w, ctx, next_w);
+            int sn = 0;
+            // The route-selector Navigation card is not the end of the
+            // future: continue into the (hidden-route, placeholder) stage so
+            // section0 can value hand/card draw before the stage.
+            scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, -1, false);
+            weights[i] = 1.0 / static_cast<double>(bm);
+            par_nodes += sn;
+        }
+        nodes_acc += par_nodes;
+        double avg_sc = 0.0;
+        for (int i = 0; i < bm; ++i) avg_sc += weights[i] * scores[i];
+        double cvar_sc = aggregate_risk_averse_cpp(scores, weights, bm, ew.cvar_alpha, ew.cvar_weight, std::max(0.0, ew.cvar_std_weight - 0.05));
+        // The route selector clears Alert on appearance.
+        BattleState post_alert_clear = post_clear_clean;
+        post_alert_clear.alert_val = 0;
+        post_alert_clear.alert_level = 0;
+        post_alert_clear.alert_warning = 0;
+        post_alert_clear.alert_penalties_taken = 0;
+        return (1.0 - e_blend) * public_value(post_alert_clear, ew) + e_blend * (0.45 * avg_sc + 0.55 * cvar_sc);
+    }
+    if (has_public_boss_wave && boss_after_waystone) {
+        // The current stage's public Boss sits one wave behind the public
+        // CorruptedBit waystone.  Play the public waystone wave (which clears
+        // Alert) and allow the rollout to reach the exact public Boss wave.
+        const int bm = (r_depth >= 2 && num_threads > 1) ? std::min(4, num_threads) : 2;
+        const int bd = std::max(3, r_depth + 1);
+        double scores[4] = {VAL_MIN, VAL_MIN, VAL_MIN, VAL_MIN};
+        double weights[4] = {};
+        int par_nodes = 0;
+        #pragma omp parallel for num_threads(bm) reduction(+:par_nodes) if(num_threads > 1 && r_depth >= 2)
+        for (int i = 0; i < bm; ++i) {
+            BattleState w = clone_and_scrub(post_clear_clean, base_h ^ (0x5A17c0de9e3779b9ULL + 1013ULL * static_cast<uint64_t>(i)), 0);
+            std::memset(w.enemy, 0, sizeof(w.enemy));
+            w.wave_idx = static_cast<int16_t>(next_w);
+            start_wave(w, ctx, next_w);
+            int sn = 0;
+            scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, public_boss_w, false);
+            weights[i] = 1.0 / static_cast<double>(bm);
+            par_nodes += sn;
+        }
+        nodes_acc += par_nodes;
+        double avg_sc = 0.0;
+        for (int i = 0; i < bm; ++i) avg_sc += weights[i] * scores[i];
+        double cvar_sc = aggregate_risk_averse_cpp(scores, weights, bm, ew.cvar_alpha, ew.cvar_weight, std::max(0.0, ew.cvar_std_weight - 0.05));
+        return (1.0 - e_blend) * public_value(post_clear_clean, ew) + e_blend * (0.45 * avg_sc + 0.55 * cvar_sc);
     }
     if (is_boss_next || has_public_boss_wave) {
         if (has_public_boss_wave) {
@@ -1183,7 +1495,7 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
             return (1.0 - e_blend) * public_value(post_clear_clean, ew) + e_blend * (0.45 * avg_sc + 0.55 * cvar_sc);
         }
         uint16_t b0 = EK_PERSEPHONE, b1 = EK_LORADO;
-        if (next_w == 14) { b0 = EK_GRIFFIN; b1 = EK_AMATERASU; }
+        if (next_w == 14 || next_w == 17) { b0 = EK_GRIFFIN; b1 = EK_AMATERASU; }
         else if (next_w >= 20) { b0 = EK_TSUKUYOMI; b1 = EK_DECIMA; }
         uint16_t bosses[2] = {b0, b1};
         // Hidden Boss multi-world: every possible Boss is simulated across
@@ -1211,9 +1523,120 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
         return (1.0 - e_blend) * public_value(post_clear_clean, ew) + e_blend * (0.45 * avg_sc + 0.55 * cvar_sc);
     }
 
+    // Public next-wave positions + visible route-pool sampling.  The positions
+    // and the chosen route option's enemy pools are public; the normal enemy
+    // identities are not.  All random numbers here use fixed constants and are
+    // independent of the map seed / step seed / state hash.
+    {
+        const bool native25 = (ctx.wave_count == 25);
+        auto stage_of = [native25](int w) {
+            if (native25) {
+                if (w <= 0) return -1;
+                if (w <= 9) return 0;
+                if (w <= 17) return 1;
+                return 2;
+            }
+            return w < 8 ? 0 : (w < 15 ? 1 : 2);
+        };
+        int stage_start =
+            (ctx.wave_count == 25) ? (next_w <= 9 ? 2 : (next_w <= 17 ? 11 : 19))
+                                   : (next_w < 8 ? 0 : (next_w < 15 ? 8 : 15));
+        bool same_stage = next_w > 0 && stage_of(next_w - 1) == stage_of(next_w);
+        bool has_pools = ctx.future_pool_n[0] || ctx.future_pool_n[1] || ctx.future_pool_n[2];
+        if (ctx.use_next_wave_positions && !ctx.strict_no_future_map && same_stage &&
+            has_pools && next_w < ctx.wave_count && ctx.waves[next_w].spawn_count > 0) {
+            static const double tier_weights[3][3] = {
+                {0.65, 0.27, 0.08}, {0.50, 0.30, 0.20}, {0.48, 0.22, 0.30}
+            };
+            int cycle = (next_w - stage_start) % 3;
+            const double* tw = tier_weights[cycle];
+            auto next_u64 = [](uint64_t& s) -> uint64_t {
+                s ^= s << 13; s ^= s >> 7; s ^= s << 17; return s;
+            };
+            uint64_t type_rng = 0x9E3779B97F4A7C15ULL;  // fixed, seed-independent
+            double scores[6];
+            int par_nodes = 0;
+            const int spawn_n = ctx.waves[next_w].spawn_count;
+            auto sample_route_kind = [&]() -> uint16_t {
+                double u = static_cast<double>(next_u64(type_rng) & 0xFFFFFFULL) / 16777216.0;
+                int tier = (u < tw[0]) ? 0 : ((u < tw[0] + tw[1]) ? 1 : 2);
+                if (ctx.future_pool_n[tier] == 0) {
+                    for (int t = 0; t < 3; ++t) if (ctx.future_pool_n[t] > 0) { tier = t; break; }
+                }
+                int n = ctx.future_pool_n[tier];
+                if (n <= 0) return uint16_t(0);
+                return ctx.future_pool_kinds[tier][next_u64(type_rng) % static_cast<uint64_t>(n)];
+            };
+            // Worlds 0..2: random route-pool draws, full public next-wave positions.
+            for (int a = 0; a < 3; ++a) {
+                uint64_t ws = 0xD1B54A32D192ED03ULL ^ (0x9E3779B97F4A7C15ULL * static_cast<uint64_t>(a + 1));
+                BattleState w = clone_and_scrub(post_clear_clean, ws, 0);
+                for (int si = 0; si < spawn_n; ++si) {
+                    const SpawnSpec& sp = ctx.waves[next_w].spawns[si];
+                    if (sp.row < 0 || sp.row >= BOARD_ROWS || sp.col < 0 || sp.col >= BOARD_COLS) continue;
+                    uint16_t kind = sample_route_kind();
+                    if (kind == 0) continue;
+                    spawn_anon(w, kind, sp.row, sp.col, 2, 3, 2, false);
+                }
+                int sn = 0;
+                scores[a] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false);
+                par_nodes += sn;
+            }
+            // Worlds 3..5: high-risk tail rebuilt from the CURRENT stage's
+            // selected route-option pools only (A4-valid).  Unique pool kinds
+            // are ordered by danger; the three tail worlds use the top 2/3/4
+            // dangerous targets.  Fewer positions => keep the top-danger units.
+            uint16_t hr_kinds[48];
+            int hr_n = 0;
+            for (int tier = 0; tier < 3; ++tier) {
+                for (int i = 0; i < ctx.future_pool_n[tier]; ++i) {
+                    uint16_t k = ctx.future_pool_kinds[tier][i];
+                    bool seen = false;
+                    for (int j = 0; j < hr_n; ++j) if (hr_kinds[j] == k) { seen = true; break; }
+                    if (!seen && hr_n < 48) hr_kinds[hr_n++] = k;
+                }
+            }
+            for (int i = 1; i < hr_n; ++i) {
+                uint16_t key = hr_kinds[i];
+                int key_p = high_risk_priority(key);
+                int j = i - 1;
+                while (j >= 0 && high_risk_priority(hr_kinds[j]) < key_p) {
+                    hr_kinds[j + 1] = hr_kinds[j];
+                    --j;
+                }
+                hr_kinds[j + 1] = key;
+            }
+            for (int a = 0; a < 3; ++a) {
+                uint64_t ws = 0xD1B54A32D192ED03ULL ^ (0x9E3779B97F4A7C15ULL * static_cast<uint64_t>(a + 4));
+                BattleState w = clone_and_scrub(post_clear_clean, ws, 0);
+                const int want = 2 + a;
+                const int take = std::min(spawn_n, std::min(want, hr_n));
+                for (int i = 0; i < take; ++i) {
+                    const SpawnSpec& sp = ctx.waves[next_w].spawns[i];
+                    if (sp.row < 0 || sp.row >= BOARD_ROWS || sp.col < 0 || sp.col >= BOARD_COLS) continue;
+                    spawn_anon(w, hr_kinds[i], sp.row, sp.col, 2, 3, 2, false);
+                }
+                int sn = 0;
+                scores[a + 3] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false);
+                par_nodes += sn;
+            }
+            nodes_acc += par_nodes;
+            const double avg_w[3] = {0.40, 0.35, 0.25};
+            const double cvar_w[3] = {0.40, 0.30, 0.30};
+            const double all_w[6] = {0.20, 0.175, 0.125, 0.20, 0.15, 0.15};
+            double avg_sc = avg_w[0] * scores[0] + avg_w[1] * scores[1] + avg_w[2] * scores[2];
+            double tail_cvar = aggregate_risk_averse_cpp(scores + 3, cvar_w, 3, ew.cvar_alpha, ew.cvar_weight, std::max(0.0, ew.cvar_std_weight - 0.05));
+            double all_cvar = aggregate_risk_averse_cpp(scores, all_w, 6, ew.cvar_alpha, ew.cvar_weight, std::max(0.0, ew.cvar_std_weight - 0.05));
+            double comb_next = 0.45 * avg_sc + 0.30 * all_cvar + 0.25 * tail_cvar;
+            return (1.0 - e_blend) * public_value(post_clear_clean, ew) + e_blend * comb_next;
+        }
+    }
+
     // Normal next wave: Sector-scaled 6 anonymous A4 compositions = 3 Average/Typical + 3 CVaR Tail-Risk
     // (100% public Sector structure — NEVER reads ctx.waves[wave_idx + 1]!)
-    const int sector = (next_w < 7) ? 1 : ((next_w < 14) ? 2 : 3);
+    const int sector = (ctx.wave_count == 25)
+        ? (next_w <= 9 ? 1 : (next_w <= 17 ? 2 : 3))
+        : ((next_w < 7) ? 1 : ((next_w < 14) ? 2 : 3));
     double scores[6] = {};
     const double avg_w[3] = {0.40, 0.35, 0.25};
     const double cvar_w[3] = {0.40, 0.30, 0.30};
@@ -1222,80 +1645,80 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
     #pragma omp parallel for num_threads(std::min(6, std::max(1, num_threads))) reduction(+:par_nodes) if(num_threads > 1 && r_depth >= 2)
     for (int a = 0; a < 6; ++a) {
         BattleState w = clone_and_scrub(post_clear_clean, base_h ^ (0x9e3779b97f4a7c15ULL + 7919ULL * static_cast<uint64_t>(a)), 0);
-        if (sector == 1) {
-            if (a == 0) { // S1 AVG 1: standard early front pair
-                spawn_anon(w, EK_GENERIC, 1, 1, 2, 3, 2, false);
-                spawn_anon(w, EK_GENERIC, 1, 3, 2, 3, 2, false);
-            } else if (a == 1) { // S1 AVG 2: early virus pair
+        if (sector == 1) {  // A4 group 4 only
+            if (a == 0) {  // A4 AVG 1: early worm pair
+                spawn_anon(w, EK_BLUE_WRM, 1, 1, 2, 3, 2, false);
+                spawn_anon(w, EK_RED_WRM, 1, 3, 2, 3, 2, false);
+            } else if (a == 1) {  // A4 AVG 2: early virus pair
                 spawn_anon(w, EK_BLUE_VIRUS, 1, 1, 2, 3, 2, false);
                 spawn_anon(w, EK_BLACK_VIRUS, 1, 3, 2, 3, 2, false);
-            } else if (a == 2) { // S1 AVG 3: 3-unit early spread
-                spawn_anon(w, EK_GENERIC, 1, 0, 2, 3, 2, false);
-                spawn_anon(w, EK_GENERIC, 1, 2, 2, 3, 3, false);
-                spawn_anon(w, EK_GENERIC, 1, 4, 2, 3, 2, false);
-            } else if (a == 3) { // S1 CVaR 1: early AoE / King threat
+            } else if (a == 2) {  // A4 AVG 3: guardian + virus spread
+                spawn_anon(w, EK_GUARDIAN, 0, 2, 2, 5, 3, false);
+                spawn_anon(w, EK_BLUE_VIRUS, 1, 1, 2, 3, 2, false);
+                spawn_anon(w, EK_BLACK_VIRUS, 1, 3, 2, 3, 2, false);
+            } else if (a == 3) {  // A4 CVaR 1: ghost + pathogen
                 spawn_anon(w, EK_RED_GHST, 0, 2, 2, 3, 2, false);
-                spawn_anon(w, EK_MINE, 1, 2, 2, 3, 2, false);
-            } else if (a == 4) { // S1 CVaR 2: early burst + silence
+                spawn_anon(w, EK_PATHOGEN, 1, 2, 2, 5, 2, false);
+            } else if (a == 4) {  // A4 CVaR 2: railgun + blue virus
                 spawn_anon(w, EK_RAILGUN, 1, 1, 3, 4, 2, false);
                 spawn_anon(w, EK_BLUE_VIRUS, 1, 3, 2, 3, 2, false);
-            } else { // S1 CVaR 3: early disruption pressure
+            } else {  // A4 CVaR 3: disruption pressure
                 spawn_anon(w, EK_DISRUPTOR, 1, 1, 2, 4, 2, false);
                 spawn_anon(w, EK_BLACK_VIRUS, 1, 2, 2, 3, 2, false);
                 spawn_anon(w, EK_DAGGERS, 1, 3, 2, 3, 2, false);
             }
-        } else if (sector == 2) {
-            if (a == 0) { // S2 AVG 1: balanced front+back
-                spawn_anon(w, EK_GENERIC, 1, 1, 2, 4, 2, false);
-                spawn_anon(w, EK_GENERIC, 1, 3, 2, 4, 2, false);
-                spawn_anon(w, EK_GUARDIAN, 0, 2, 2, 5, 3, false);
-            } else if (a == 1) { // S2 AVG 2: mid virus mix
+        } else if (sector == 2) {  // A4 group 5 only
+            if (a == 0) {  // A4 AVG 1: balanced front+back
+                spawn_anon(w, EK_PREDATOR, 1, 1, 3, 5, 2, false);
+                spawn_anon(w, EK_BLUE_VIRUS, 1, 3, 2, 3, 2, false);
+                spawn_anon(w, EK_BLACK_VIRUS, 0, 2, 2, 3, 2, false);
+            } else if (a == 1) {  // A4 AVG 2: mid virus mix
                 spawn_anon(w, EK_BLUE_VIRUS, 1, 1, 2, 3, 2, false);
                 spawn_anon(w, EK_BLACK_VIRUS, 1, 3, 2, 3, 2, false);
-                spawn_anon(w, EK_VENOM, 0, 2, 2, 4, 2, false);
-            } else if (a == 2) { // S2 AVG 3: mid ranged burst
-                spawn_anon(w, EK_RAILGUN, 1, 0, 4, 4, 2, false);
-                spawn_anon(w, EK_DAGGERS, 1, 4, 2, 3, 2, false);
-            } else if (a == 3) { // S2 CVaR 1: mid King-killer AoE
+                spawn_anon(w, EK_DISRUPTOR, 0, 2, 2, 4, 2, false);
+            } else if (a == 2) {  // A4 AVG 3: mid strike pair
+                spawn_anon(w, EK_PREDATOR, 1, 0, 3, 5, 2, false);
+                spawn_anon(w, EK_INTERCEPTOR, 1, 4, 2, 3, 2, false);
+            } else if (a == 3) {  // A4 CVaR 1: pathogen + guillotine
                 spawn_anon(w, EK_PATHOGEN, 1, 2, 2, 5, 2, false);
-                spawn_anon(w, EK_RED_GHST, 0, 1, 2, 3, 2, false);
-            } else if (a == 4) { // S2 CVaR 2: mid silence + void
-                spawn_anon(w, EK_BLUE_VIRUS, 1, 1, 2, 3, 2, false);
-                spawn_anon(w, EK_BLACK_VIRUS, 1, 2, 2, 3, 2, false);
-                spawn_anon(w, EK_OBSERVER, 0, 2, 2, 5, 2, false);
-            } else { // S2 CVaR 3: mid alpha strike + Trance + Guillotine
-                spawn_anon(w, EK_RAILGUN, 1, 1, 4, 4, 2, false);
-                spawn_anon(w, EK_DAGGERS, 1, 2, 2, 3, 2, false);
+                spawn_anon(w, EK_GUILLOTINE, 0, 1, 5, 8, 5, false);
+            } else if (a == 4) {  // A4 CVaR 2: disruption + virus
+                spawn_anon(w, EK_BLACK_VIRUS, 1, 1, 2, 3, 2, false);
+                spawn_anon(w, EK_DISRUPTOR, 1, 2, 2, 4, 2, false);
+                spawn_anon(w, EK_PREDATOR, 0, 2, 3, 5, 2, false);
+            } else {  // A4 CVaR 3: strike + trance + guillotine
+                spawn_anon(w, EK_PREDATOR, 1, 1, 3, 5, 2, false);
+                spawn_anon(w, EK_INTERCEPTOR, 1, 2, 2, 3, 2, false);
                 spawn_anon(w, EK_TRANCE, 0, 2, 3, 5, 2, false);
                 spawn_anon(w, EK_GUILLOTINE, 0, 3, 5, 8, 5, false);
             }
-        } else {
-            if (a == 0) { // S3 AVG 1: heavy front+back
-                spawn_anon(w, EK_RAILGUN, 1, 1, 4, 4, 2, false);
-                spawn_anon(w, EK_PREDATOR, 1, 3, 3, 5, 2, false);
-                spawn_anon(w, EK_GUARDIAN, 0, 2, 2, 5, 3, false);
-            } else if (a == 1) { // S3 AVG 2: late virus + Observer
-                spawn_anon(w, EK_BLUE_VIRUS, 1, 1, 2, 3, 2, false);
-                spawn_anon(w, EK_BLACK_VIRUS, 1, 2, 2, 3, 2, false);
+        } else {  // A4 group 6 only
+            if (a == 0) {  // A4 AVG 1: heavy front+back
+                spawn_anon(w, EK_PREDATOR, 1, 1, 3, 5, 2, false);
+                spawn_anon(w, EK_INTERCEPTOR, 1, 3, 2, 3, 2, false);
+                spawn_anon(w, EK_ZOMBIE, 0, 2, 2, 3, 2, false);
+            } else if (a == 1) {  // A4 AVG 2: late virus + observer
+                spawn_anon(w, EK_BLACK_VIRUS, 1, 1, 2, 3, 2, false);
+                spawn_anon(w, EK_VENOM, 1, 2, 2, 4, 2, false);
                 spawn_anon(w, EK_OBSERVER, 0, 3, 2, 5, 2, false);
-            } else if (a == 2) { // S3 AVG 3: late AoE + burst
+            } else if (a == 2) {  // A4 AVG 3: late AoE + burst
                 spawn_anon(w, EK_PATHOGEN, 1, 2, 2, 5, 2, false);
-                spawn_anon(w, EK_DAGGERS, 1, 0, 2, 3, 2, false);
+                spawn_anon(w, EK_TRANCE, 1, 0, 3, 5, 2, false);
                 spawn_anon(w, EK_VENOM, 0, 4, 2, 4, 2, false);
-            } else if (a == 3) { // S3 CVaR 1: king-killer AoE storm
+            } else if (a == 3) {  // A4 CVaR 1: king-killer AoE storm
                 spawn_anon(w, EK_PATHOGEN, 1, 2, 2, 5, 2, false);
-                spawn_anon(w, EK_MIASMA, 0, 1, 2, 4, 2, false);
-                spawn_anon(w, EK_RED_GHST, 0, 3, 2, 3, 2, false);
-            } else if (a == 4) { // S3 CVaR 2: silence + voiding disruption swarm
-                spawn_anon(w, EK_BLUE_VIRUS, 1, 1, 2, 3, 2, false);
-                spawn_anon(w, EK_BLACK_VIRUS, 1, 2, 2, 3, 2, false);
+                spawn_anon(w, EK_VENOM, 0, 1, 2, 4, 2, false);
+                spawn_anon(w, EK_OBSERVER, 0, 3, 2, 5, 2, false);
+            } else if (a == 4) {  // A4 CVaR 2: silence + disruption swarm
+                spawn_anon(w, EK_BLACK_VIRUS, 1, 1, 2, 3, 2, false);
                 spawn_anon(w, EK_OBSERVER, 0, 2, 2, 5, 2, false);
                 spawn_anon(w, EK_DISRUPTOR, 1, 3, 2, 4, 2, false);
-            } else { // S3 CVaR 3: heavy alpha strike + Trance/Guillotine
-                spawn_anon(w, EK_RAILGUN, 1, 1, 4, 4, 2, false);
-                spawn_anon(w, EK_DAGGERS, 1, 2, 2, 3, 2, false);
+                spawn_anon(w, EK_VENOM, 0, 4, 2, 4, 2, false);
+            } else {  // A4 CVaR 3: heavy strike + trance/observer
+                spawn_anon(w, EK_PREDATOR, 1, 1, 3, 5, 2, false);
+                spawn_anon(w, EK_INTERCEPTOR, 1, 2, 2, 3, 2, false);
                 spawn_anon(w, EK_TRANCE, 0, 2, 3, 5, 2, false);
-                spawn_anon(w, EK_GUILLOTINE, 0, 3, 3, 4, 2, false);
+                spawn_anon(w, EK_OBSERVER, 0, 3, 2, 5, 2, false);
             }
         }
         int sn = 0;
@@ -1328,7 +1751,85 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
         return out;
     }
 
-    bool crisis = (cfg.enable_crisis_cvar != 0) && is_crisis_state(root);
+    // Strict whitelist safe-draw dominance (native A4):
+    //   Only triggers when ALL live enemies are passive caches/navigation/waystones
+    //   (EK_CRYPT_CACHE / EK_NAVIGATION / EK_CORRUPTED_BIT — NEVER Miasma, Amaterasu, or Black.virus!),
+    //   countdown >= min_cd, and Alert has safe margin.
+    //   In that window, time suppression (and Alert accumulation if next wave clears Alert)
+    //   is relaxed, and ONLY attacks that would prematurely end the wave while draws/setup remain
+    //   are pruned.
+    int root_safe_turns = 0;
+    bool root_safe_draw = false;
+    int root_safe_alert_clear_type = 0; // 1 = Navigation (Alert->1), 2 = CorruptedBit (Alert->0)
+    double root_safe_time_scale = 1.0;
+    const int next_wave_clear_type = wave_clears_alert_on_entry(ctx, static_cast<int>(root.wave_idx) + 1);
+    if (cfg.safe_draw_dominance != 0) {
+        int enemy_n = 0;
+        bool all_passive_safe = true;
+        int max_enemy_atk = 0;
+        int min_enemy_cd = 999;
+        for (int r = 0; r < BOARD_ROWS; ++r) {
+            for (int c = 0; c < BOARD_COLS; ++c) {
+                const Unit& e = root.enemy[r][c];
+                if (e.id == 0) continue;
+                enemy_n++;
+                if (!is_safe_passive_cache_or_nav(e.kind)) all_passive_safe = false;
+                if (e.atk > max_enemy_atk) max_enemy_atk = e.atk;
+                if (e.cd >= 0 && e.cd < min_enemy_cd) min_enemy_cd = e.cd;
+            }
+        }
+        const bool enemy_not_attacking =
+            enemy_n > 0 && all_passive_safe &&
+            max_enemy_atk <= cfg.safe_draw_max_enemy_atk &&
+            min_enemy_cd >= cfg.safe_draw_min_cd;
+        const int safe_turns = (enemy_n > 0 ? std::max(0, min_enemy_cd - 1) : 0);
+        const bool alert_safe =
+            (!root.alert_warning) &&
+            (root.alert_val + safe_turns + cfg.safe_draw_alert_margin < ctx.alert_max);
+        const bool draw_due =
+            root.draw_cd <= safe_turns && root.hand_n < ctx.hand_limit && root.deck_n > 0;
+
+        if (safe_turns > 0 && alert_safe && draw_due && enemy_not_attacking && next_wave_clear_type > 0) {
+            root_safe_draw = true;
+            root_safe_turns = safe_turns;
+            root_safe_alert_clear_type = next_wave_clear_type;
+            root_safe_time_scale = cfg.safe_draw_time_scale;
+
+            if (cfg.safe_draw_prune_attack != 0) {
+                bool can_draw_now = (root.draw_cd <= 0 && root.hand_n < ctx.hand_limit && root.deck_n > 0);
+                bool can_play_card = false;
+                for (int i = 0; i < ran; ++i) {
+                    if (root_acts[i].act.type == ACT_PLAY_CARD) { can_play_card = true; break; }
+                }
+                if (can_draw_now || can_play_card) {
+                    FilteredAction kept[MAX_LEGAL_ACTIONS];
+                    int kn = 0;
+                    for (int i = 0; i < ran; ++i) {
+                        const uint8_t t = root_acts[i].act.type;
+                        bool direct_attack =
+                            t == ACT_NORMAL_ATTACK || t == ACT_EXECUTE_ROW ||
+                            t == ACT_PLAY_CHECKMATE ||
+                            (t == ACT_MANUAL_EFFECT && root_acts[i].act.b != 255);
+                        bool premature_clear = false;
+                        if (direct_attack) {
+                            BattleState probe = root;
+                            if (step_action(probe, ctx, root_acts[i].act, true) &&
+                                (probe.wave_idx > root.wave_idx || count_enemy_units(probe) == 0)) {
+                                premature_clear = true;
+                            }
+                        }
+                        if (!premature_clear) kept[kn++] = root_acts[i];
+                    }
+                    if (kn > 0) {
+                        for (int i = 0; i < kn; ++i) root_acts[i] = kept[i];
+                        ran = kn;
+                    }
+                }
+            }
+        }
+    }
+
+    bool crisis = (cfg.enable_crisis_cvar != 0) && (cfg.always_cvar != 0 || is_crisis_state(root));
     out.used_crisis_cvar = crisis ? 1 : 0;
     const bool use_sleep = cfg.use_sleep_sets != 0 && cfg.use_por != 0;
     uint32_t root_keys[MAX_LEGAL_ACTIONS];
@@ -1387,14 +1888,36 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
     const int bfs_node_cap = (use_ech && wave_stop >= 0 && cfg.node_cap >= 40000)
                                  ? (cfg.node_cap * 3 / 4)
                                  : cfg.node_cap;
+    // Base time suppression is retained.  A safe lethal/draw window can be
+    // exempted below (the "draw-then-attack strictly dominates direct attack"
+    // case); everything else keeps the original suppression.
     auto time_penalty = [&](const BattleState& s, int depth_ply) -> double {
         int dt = std::max<int>(0, static_cast<int>(s.turn_idx) - static_cast<int>(root.turn_idx));
-        return 12.0 * static_cast<double>(dt) + 1.5 * static_cast<double>(depth_ply);
+        double turn_part = 12.0 * static_cast<double>(dt);
+        double depth_part = 1.5 * static_cast<double>(depth_ply);
+        if (root_safe_draw && dt <= root_safe_turns) {
+            // Safe window: only passive caches/navigation on field; relax time suppression.
+            turn_part *= root_safe_time_scale;
+            depth_part *= root_safe_time_scale;
+            if (root_safe_alert_clear_type > 0 &&
+                s.alert_penalties_taken == root.alert_penalties_taken) {
+                // Alert will be reset by upcoming Navigation (to 1) or CorruptedBit (to 0).
+                // Exempt instantaneous Alert penalty ONLY when no alert_penalty was taken!
+                BattleState cleared = s;
+                cleared.alert_val = (root_safe_alert_clear_type == 1) ? 1 : 0;
+                cleared.alert_level = compute_alert_level(cleared.alert_val);
+                cleared.alert_warning = 0;
+                turn_part -= std::max(0.0, public_value(cleared, ew) - public_value(s, ew));
+            }
+        }
+        return turn_part + depth_part;
     };
 
     // Layer 1 expansion: ALL root actions (including draw actions via zero-leakage conservative scrub)
     // enter the SAME deep BFS frontier so root draws NEVER suffer shorter horizon than PASS!
-    // Root draw actions are ALSO recorded in root_draw_idxs for exact stratified chance verification.
+    // Root draws retain their exact stratified chance node; inside the safe
+    // draw-dominance window we bypass Star1/merge-lowering (draw more is
+    // strictly dominant), but the normal draw suppression is restored outside.
     for (int i = 0; i < ran; ++i) {
         if (is_draw_action(root, root_acts[i].act)) {
             if (rdn < 8) root_draw_idxs[rdn++] = i;
@@ -1727,7 +2250,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
         if (nxt.empty()) break;
 
         if (cfg.use_pareto) {
-            out.pareto_pruned += pareto_prune_vec(nxt, cfg.pareto_exact_enemy != 0);
+            out.pareto_pruned += pareto_prune_vec(nxt, cfg.pareto_exact_enemy != 0, root_safe_draw && (root_safe_alert_clear_type > 0));
         }
         if (cfg.layer_beam > 0 && static_cast<int>(nxt.size()) > cfg.layer_beam) {
             std::partial_sort(nxt.begin(), nxt.begin() + cfg.layer_beam, nxt.end(),
@@ -1767,8 +2290,14 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 int rd = deep ? nw_depth : 1;
                 int rb = deep ? nw_beam : 4;
                 double wv = eval_anonymous_next_wave_chance(root_best_clear[r_idx], ctx, out.nodes_expanded, ew, rd, rb, deep ? bfs_threads : 1);
-                // Apply exact same turn discount to next-wave cleared states so fast wave clear beats stalling!
+                // Restore the normal wave-clear turn suppression; exempt only
+                // the extra turns inside the safe draw-dominance window.
                 int dt_clr = std::max<int>(0, static_cast<int>(root_best_clear[r_idx].turn_idx) - static_cast<int>(root.turn_idx));
+                if (root_safe_draw && dt_clr <= root_safe_turns) {
+                    dt_clr = 0;
+                } else if (root_safe_draw) {
+                    dt_clr -= root_safe_turns;
+                }
                 wv -= 12.0 * static_cast<double>(dt_clr);
                 if (!root_has[r_idx] || wv > root_best[r_idx]) {
                     root_best[r_idx] = wv;
@@ -1831,7 +2360,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                     uint16_t cid = worst_first[ci];
                     if (deck_cnt[cid] == 0) continue;
                     double prob = static_cast<double>(deck_cnt[cid]) / static_cast<double>(total_deck);
-                    if (cfg.enable_star1 && !crisis && wn > 0 && cur_alpha > VAL_MIN) {
+                    if (cfg.enable_star1 && !crisis && !root_safe_draw && wn > 0 && cur_alpha > VAL_MIN) {
                         if (acc_ev + rem_p * star1_ub <= cur_alpha) { pruned = true; break; }
                     }
                     BattleState w = clone_and_scrub(root, step_seed + 997ULL * r_idx + 131ULL * ci, cid);
@@ -1850,8 +2379,12 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 if (wn > 0) {
                     double dsc = pruned ? (acc_ev + rem_p * star1_ub)
                                         : (crisis ? aggregate_risk_averse_cpp(scores, weights, wn, ew.cvar_alpha, ew.cvar_weight, ew.cvar_std_weight) : acc_ev);
-                    double merged = root_has[r_idx] ? (0.65 * root_best[r_idx] + 0.35 * dsc) : dsc;
-                    root_best[r_idx] = std::max(merged, dsc);
+                    if (root_safe_draw) {
+                        root_best[r_idx] = root_has[r_idx] ? std::max(root_best[r_idx], dsc) : dsc;
+                    } else {
+                        double merged = root_has[r_idx] ? (0.65 * root_best[r_idx] + 0.35 * dsc) : dsc;
+                        root_best[r_idx] = std::max(merged, dsc);
+                    }
                     root_has[r_idx] = 1;
                     if (root_best[r_idx] > cur_alpha) cur_alpha = root_best[r_idx];
                 }
@@ -1873,8 +2406,12 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 }
                 out.nodes_expanded += par_nodes;
                 double dsc = aggregate_risk_averse_cpp(scores, weights, m, ew.cvar_alpha, ew.cvar_weight, ew.cvar_std_weight);
-                double merged = root_has[r_idx] ? (0.65 * root_best[r_idx] + 0.35 * dsc) : dsc;
-                root_best[r_idx] = std::max(merged, dsc);
+                if (root_safe_draw) {
+                    root_best[r_idx] = root_has[r_idx] ? std::max(root_best[r_idx], dsc) : dsc;
+                } else {
+                    double merged = root_has[r_idx] ? (0.65 * root_best[r_idx] + 0.35 * dsc) : dsc;
+                    root_best[r_idx] = std::max(merged, dsc);
+                }
                 root_has[r_idx] = 1;
                 if (root_best[r_idx] > cur_alpha) cur_alpha = root_best[r_idx];
             }
@@ -1884,7 +2421,9 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
     // Collect ranked root candidates
     int cands[MAX_LEGAL_ACTIONS];
     int cn = 0;
-    for (int i = 0; i < ran; ++i) if (root_has[i]) cands[cn++] = i;
+    for (int i = 0; i < ran; ++i) {
+        if (root_has[i]) cands[cn++] = i;
+    }
     if (cn == 0) {
         out.best_action = root_acts[0].act;
         out.best_score = public_value(root, ew);
@@ -1903,6 +2442,8 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
         for (int ci = 0; ci < top_c; ++ci) {
             int r_idx = cands[ci];
             const Action& act = root_acts[r_idx].act;
+            // Restore the normal draw suppression; the safe-draw dominance
+            // window above already bypasses it where drawing is strictly better.
             if (is_draw_action(root, act)) {
                 if (root_best[r_idx] > best_u) { best_u = root_best[r_idx]; best_r = r_idx; }
                 continue;

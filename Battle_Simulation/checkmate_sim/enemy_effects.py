@@ -391,11 +391,10 @@ def before_damage(
         "e043_ZyriteFragment_z",
         "e056_VoidSpike_z",
         "e073_Lantern_dark",
-        "e080_Soldier_",
         "e095_ZyriteFragment_z_",
     }:
         amount = min(amount, 1)
-    if enemy_id == "e021_Red_ghst" and damage_type == "PHYSICAL":
+    if enemy_id in {"e021_Red_ghst", "e080_Soldier_"} and damage_type == "PHYSICAL":
         amount = min(amount, 1)
     if enemy_id in {"e016_Red_virus", "e099_Purple_virus"} and not source_has_effects:
         amount = 0
@@ -413,7 +412,7 @@ def before_damage(
         target.runtime["lose_if_survives_damage"] = True
     if enemy_id == "e059_Afterimage":
         pass
-    elif any(
+    elif target.owner == "ENEMY" and any(
         ally.def_id == "e059_Afterimage" and effects_enabled(ally)
         for ally in _enemy_programs(state)
         if ally is not target
@@ -452,7 +451,7 @@ def before_damage(
         ),
         None,
     )
-    if tsukuyomi and tsukuyomi.runtime.get("counter", 0) not in {4, 8}:
+    if target.owner == "ENEMY" and tsukuyomi and tsukuyomi.runtime.get("counter", 0) not in {4, 8}:
         amount = max(0, amount - 5)
     if enemy_id == "e082_Griffin_dark":
         counter = target.runtime.get("counter", 0)
@@ -788,7 +787,7 @@ def on_enemy_spawned(
                 {"source_id": enemy.instance_id, "def_id": enemy.def_id},
             )
         )
-    if enemy.def_id in {"e039_CryptCache", "e040_BitCache", "e041_SourceCache"}:
+    if enemy.def_id in {"e039_CryptCache", "e040_BitCache", "e040_BitCache_section0", "e041_SourceCache"}:
         count = 5 if enemy.def_id == "e041_SourceCache" else 1
         state.runtime["drop_items"] = state.runtime.get("drop_items", 0) + count
     if enemy.def_id == "e005__":
@@ -1001,7 +1000,7 @@ def resolve_enemy_manual(
     elif enemy_id == "e028_Black_virus":
         from .resolver import damage_player_hp
         damage_player_hp(state, 2, enemy.instance_id)
-    elif enemy_id in {"e039_CryptCache", "e040_BitCache", "e041_SourceCache", "e064_Zira_z_fall_final"}:
+    elif enemy_id in {"e039_CryptCache", "e040_BitCache", "e040_BitCache_section0", "e041_SourceCache", "e064_Zira_z_fall_final"}:
         void_program(state, enemy)
     elif enemy_id == "e034_Venom_mw":
         from .resolver import damage_player_hp, mark_for_death
@@ -1471,9 +1470,14 @@ def _push_player_board_back(state: BattleState) -> None:
         front = state.player_board[1][col]
         if back is not None:
             state.player_board[0][col] = None
-            state.deck.append(
-                CardInstance(back.instance_id, back.def_id, "DECK", deepcopy(back.runtime))
-            )
+            if "VOLATILE" in back.tags or "ABILITY" in back.tags:
+                state.void.append(
+                    CardInstance(back.instance_id, back.def_id, "VOID", deepcopy(back.runtime))
+                )
+            else:
+                state.deck.append(
+                    CardInstance(back.instance_id, back.def_id, "DECK", deepcopy(back.runtime))
+                )
         if front is not None:
             state.player_board[1][col] = None
             state.player_board[0][col] = front

@@ -57,7 +57,7 @@ C++ 核心位于 [`Battle_Simulation/cpp_core/`](../Battle_Simulation/cpp_core/)
 - 每个状态都保留根动作来源，最后可输出根动作分数 `root_actions/root_scores`；
   当前实现只为仍然出现在 frontier 的根动作填写有效分数，其他动作可能为
   `VAL_MIN`，还不是完整的逐动作 Q 值。
-- 终局 WIN/LOSE 用 `±5000` 截断；非终局用下面的线性评估。
+- 终局 WIN/LOSE 用 `±50000` 截断；非终局用下面的线性评估。
 - 搜索对每个决策显式接受 `step_seed`，同一配置下可重复。
 
 ### 2.2 状态表示与去重
@@ -91,7 +91,8 @@ C++ 核心位于 [`Battle_Simulation/cpp_core/`](../Battle_Simulation/cpp_core/)
   对每类做分层 rollout；带 Star1 上界剪枝（内部启发式，没有外部论文名称）；
 - **危机/Boss 多世界 CVaR**：对排名靠前的根动作采样多个隐藏牌序世界，用
   “加权均值 + CVaR_α − 下行半偏差”聚合，默认 `α=0.35`、CVaR 权重 `0.50`、
-  下行半偏差系数 `0.30`；Boss 波通常强制开启；
+  下行半偏差系数 `0.30`；Boss 波通常强制开启；`always_cvar=True` 时可对非危机
+  状态也执行该多世界聚合；
 - **跨波/跨阶段机会值**：普通下一波不读真实敌人身份，用按 Sector 分层的 6 个
   匿名原型（3 个平均/典型 + 3 个尾部风险）；公开 Boss 波可读取真实 Boss 波次；
   隐藏 Boss 用两个候选 Boss × 多世界分支；`future_chance_depth > 0` 时把 chance
@@ -100,10 +101,10 @@ C++ 核心位于 [`Battle_Simulation/cpp_core/`](../Battle_Simulation/cpp_core/)
 
 ### 2.5 评估函数
 
-- 53 维手工特征：HP/低血悬崖、波次、充能、Alert、手牌/过牌、Rook/Bishop/
+- 54 维手工特征：HP/低血悬崖、波次、充能、Alert、手牌/过牌、Rook/Bishop/
   Queen/Knight/Pawn、敌人数量/HP/倒计时、Boss/Decima/Observer、Boss 前布局、
-  King 安全度等；
-- 线性打分：`V(s) = clip(Σ w_i φ_i(s) + value_bias, -5000, 5000)`；
+  King 安全度、无 King 手牌时的场面价值等；
+- 线性打分：`V(s) = clip(Σ w_i φ_i(s) + value_bias, -50000, 50000)`；
 - 默认权重为 `v5`，支持 `v6` 和任意自定义权重；这些权重是运行时常量，
   C++ 求解器本身不做在线学习；
 - 搜索叶值额外减去 `12 * 回合差 + 1.5 * 深度` 的时间惩罚；
@@ -189,7 +190,7 @@ nogoods、conflict-directed backjump、dead-node 传播。当前结果明显差�
 - **PPO / MaskablePPO / behavior cloning / DAgger / entity embedding**：
   本仓库不包含这些训练方法。
 - **AlphaDefect**：其 entity embedding/引擎后果特征思路不在当前 C++ 求解器里；
-  C++ 用的是 53 维手工线性特征。
+  C++ 用的是 54 维手工线性特征。
 - **HiGHS / MILP**：不在动作级求解器里，属于外部路线/配置选择研究。
 - **Texel/对比权重拟合**：只产生离线常量，不是 C++ 运行算法。若需要讨论该
   拟合方法，可参考 [Texel's Tuning Method](https://www.chessprogramming.org/Texel%27s_Tuning_Method)。
@@ -200,5 +201,6 @@ nogoods、conflict-directed backjump、dead-node 传播。当前结果明显差�
   全状态等价；
 - `Star1` 是内部上界启发式，没有外部论文名称；
 - 图表中的吞吐、胜率都依赖硬件、预算、权重和路线选择，不能跨配置直接比较；
-- 当前仓库的真实 A4 50 图 checkpoint 是带外部冻结路线选择的搜索复现，
-  **不是 90% 绝对胜率或 oracle 95% 的达成声明**。
+- 当前仓库的 native A4 50 图 checkpoint 是带外部冻结路线选择的搜索复现，
+  使用 25 波、16 HP 流程和 `always_cvar`；**不是 90% 绝对胜率或 oracle 95% 的
+  达成声明**。

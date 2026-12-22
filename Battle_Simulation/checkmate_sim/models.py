@@ -19,6 +19,7 @@ class BattleConfig:
     checkmate_forced_manual_changes_active: bool = False
     checkmate_interactive_target_selection: bool = False
     king_return_shuffle_after_draw: bool = True
+    king_reload_resets_card_state: bool = True
     max_actions_per_battle: int | None = None
     alert_enabled: bool = True
     alert_min: int = 0

@@ -35,7 +35,8 @@ from checkmate_sim.cpp_engine import (  # noqa: E402
 from checkmate_sim.enemy_data import load_enemy_csv  # noqa: E402
 from checkmate_sim.env import CheckmateBattleEnv  # noqa: E402
 from route_features import route_choices_from_pack  # noqa: E402
-from true_a4_utils import PLACEHOLDER_SEED, build_search_level, draw_seeds  # noqa: E402
+from wave_features import extract_wave_features  # noqa: E402
+from true_a4_utils import PLACEHOLDER_SEED, build_search_level, draw_seeds, stage_of_wave  # noqa: E402
 
 ENEMY_CSV = WORKSPACE / "enemy_data/quantum_protocol_enemy_cards_sim.csv"
 
@@ -46,6 +47,36 @@ def _sha256(path: Path) -> str:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+def _selector_features(env, option_level, choices, selector):
+    hand_types = list(selector["hand_types"])
+    hand = np.zeros(len(hand_types), dtype=np.float32)
+    for card in env.state.hand:
+        if card.def_id in hand_types:
+            hand[hand_types.index(card.def_id)] += 1.0
+    if selector["features"] == "hand":
+        return hand[None, :]
+    if selector["features"] not in (
+        "hand+chosen_boss+chosen_profile",
+        "hand+chosen_boss+chosen_profile+w1_ids",
+    ):
+        raise ValueError("unknown selector feature set: " + str(selector["features"]))
+    chosen = option_level["route_options"][0][int(choices[0])]
+    boss = np.zeros(len(selector["boss_ids"]), dtype=np.float32)
+    if chosen["route"]["boss_id"] in selector["boss_ids"]:
+        boss[selector["boss_ids"].index(chosen["route"]["boss_id"])] = 1.0
+    profile = np.zeros(len(selector["profiles"]), dtype=np.float32)
+    if chosen["route"]["route_profile"] in selector["profiles"]:
+        profile[selector["profiles"].index(chosen["route"]["route_profile"])] = 1.0
+    if selector["features"].endswith("+w1_ids"):
+        w1 = np.zeros(len(selector["w1_ids"]), dtype=np.float32)
+        for row in env.state.enemy_board:
+            for unit in row:
+                if unit is not None and unit.def_id in selector["w1_ids"]:
+                    w1[selector["w1_ids"].index(unit.def_id)] += 1.0
+        return np.concatenate([hand, boss, profile, w1])[None, :]
+    return np.concatenate([hand, boss, profile])[None, :]
 
 
 def _run_one(job: dict[str, Any]) -> dict[str, Any]:
@@ -72,35 +103,7 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
     selector_p = None
     if job.get("selector_pkl"):
         selector = pickle.load(open(job["selector_pkl"], "rb"))
-        hand_types = list(selector["hand_types"])
-        hand = np.zeros(len(hand_types), dtype=np.float32)
-        for card in env.state.hand:
-            if card.def_id in hand_types:
-                hand[hand_types.index(card.def_id)] += 1.0
-        if selector["features"] == "hand":
-            features = hand[None, :]
-        elif selector["features"] in (
-            "hand+chosen_boss+chosen_profile",
-            "hand+chosen_boss+chosen_profile+w1_ids",
-        ):
-            chosen = option_level["route_options"][0][int(choices[0])]
-            boss = np.zeros(len(selector["boss_ids"]), dtype=np.float32)
-            if chosen["route"]["boss_id"] in selector["boss_ids"]:
-                boss[selector["boss_ids"].index(chosen["route"]["boss_id"])] = 1.0
-            profile = np.zeros(len(selector["profiles"]), dtype=np.float32)
-            if chosen["route"]["route_profile"] in selector["profiles"]:
-                profile[selector["profiles"].index(chosen["route"]["route_profile"])] = 1.0
-            if selector["features"].endswith("+w1_ids"):
-                w1 = np.zeros(len(selector["w1_ids"]), dtype=np.float32)
-                for row in env.state.enemy_board:
-                    for unit in row:
-                        if unit is not None and unit.def_id in selector["w1_ids"]:
-                            w1[selector["w1_ids"].index(unit.def_id)] += 1.0
-                features = np.concatenate([hand, boss, profile, w1])[None, :]
-            else:
-                features = np.concatenate([hand, boss, profile])[None, :]
-        else:
-            raise ValueError("unknown selector feature set: " + str(selector["features"]))
+        features = _selector_features(env, option_level, choices, selector)
         if hasattr(selector["model"], "predict_proba"):
             selector_p = float(selector["model"].predict_proba(features)[:, 1][0])
         else:
@@ -112,6 +115,21 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
         use_on = selected_config == "v5on"
     else:
         use_on = bool(job["bitstate"])
+    cvar_p = None
+    cvar_on = None
+    if job.get("cvar_selector_pkl"):
+        cvar_selector = pickle.load(open(job["cvar_selector_pkl"], "rb"))
+        if cvar_selector["features"] != "hand+chosen_boss+chosen_profile+w1_ids":
+            raise ValueError("cvar selector must use hand+boss+profile+w1 features")
+        features = _selector_features(env, option_level, choices, cvar_selector)
+        if hasattr(cvar_selector["model"], "predict_proba"):
+            cvar_p = float(cvar_selector["model"].predict_proba(features)[:, 1][0])
+        else:
+            cvar_p = float(cvar_selector["model"].predict(features)[0])
+        cvar_on = cvar_p > float(cvar_selector.get("threshold", 0.5))
+        always_cvar_effective = bool(cvar_on)
+    else:
+        always_cvar_effective = bool(job.get("always_cvar", False))
     if job.get("selector_pkl"):
         bitstate_flag = sleep_flag = symmetry_flag = use_on
     else:
@@ -137,19 +155,79 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
         use_general_symmetry=symmetry_flag,
         weights=weights,
         future_chance_depth=int(job.get("future_chance_depth", 0)),
+        always_cvar=always_cvar_effective,
+        safe_draw_dominance=bool(job.get("safe_draw_dominance", False)),
+        safe_draw_min_cd=int(job.get("safe_draw_min_cd", 2)),
+        safe_draw_max_enemy_atk=int(job.get("safe_draw_max_enemy_atk", 0)),
+        safe_draw_time_scale=float(job.get("safe_draw_time_scale", 0.0)),
+        safe_draw_prune_attack=bool(job.get("safe_draw_prune_attack", True)),
+        safe_draw_alert_margin=int(job.get("safe_draw_alert_margin", 1)),
+        dominance_prune=bool(job.get("dominance_prune", False)),
+        effective_threat_alert_threshold=int(job.get("effective_threat_alert_threshold", 7)),
+        dominance_shallow_window=int(job.get("dominance_shallow_window", 3)),
     )
     cfg = make_search_config(**common)
+    wave_policy = None
+    if job.get("wave_cvar_selector_pkl"):
+        wave_policy = pickle.load(open(job["wave_cvar_selector_pkl"], "rb"))
+    log_wave_features = bool(job.get("log_wave_features", False))
+    wave_records = []
+    wave_rows = []
+    wave_start_step = 0
+    current_wave = -1
     t0 = time.perf_counter()
     steps = peak_r = 0
-    current_stage = -1
+    current_stage = None
     bundle = None
     while not env.state.terminal and steps < 600:
         w = int(env.state.wave_index)
-        stage = 0 if w < 8 else (1 if w < 15 else 2)
-        if stage != current_stage:
-            stage_level = build_search_level(level, placeholder, stage)
-            bundle = build_scenario_context(stage_level, strict_no_future_map=False)
-            current_stage = stage
+        stage = stage_of_wave(w)
+        if w != current_wave:
+            if current_wave >= 0 and wave_records:
+                wave_records[-1]["steps"] = steps - wave_start_step
+                wave_records[-1]["end_hp"] = int(env.state.player_hp)
+            if stage != current_stage:
+                stage_level = build_search_level(level, placeholder, stage)
+                if stage >= 0:
+                    pools_meta = option_level["route_options"][stage][int(choices[stage])]["pools"]
+                    stage_pools = [
+                        list(pools_meta.get(key, ())) for key in ("enemies0", "enemies1", "enemies2")
+                    ]
+                else:
+                    stage_pools = None
+                bundle = build_scenario_context(
+                    stage_level, strict_no_future_map=False, stage_pools=stage_pools,
+                    use_next_wave_positions=bool(job.get("next_wave_positions", False)),
+                )
+                current_stage = stage
+            features = None
+            if stage >= 0:
+                features = extract_wave_features(
+                    env, wave_records, stage, option_level, choices, selected_config
+                )
+            q0 = q1 = None
+            if wave_policy is not None and features is not None:
+                x0 = np.concatenate([features, [0.0]])[None, :]
+                x1 = np.concatenate([features, [1.0]])[None, :]
+                q0 = float(wave_policy["model"].predict_proba(x0)[:, 1][0])
+                q1 = float(wave_policy["model"].predict_proba(x1)[:, 1][0])
+                wave_action = bool(q1 > q0)
+                cfg.always_cvar = 1 if wave_action else 0
+            else:
+                wave_action = bool(always_cvar_effective)
+            if log_wave_features:
+                wave_rows.append({
+                    "wave": w + 1, "stage": stage if stage >= 0 else -1,
+                    "hp": int(env.state.player_hp),
+                    "action": int(wave_action), "q0": q0, "q1": q1,
+                    "features": features.tolist() if features is not None else [],
+                })
+            wave_records.append({
+                "wave": w + 1, "start_hp": int(env.state.player_hp),
+                "action": int(wave_action), "steps": 0,
+            })
+            wave_start_step = steps
+            current_wave = w
         act, info = search_best_action_cpp(env, bundle, cfg, step_seed=seed * 1009 + steps * 37)
         _, res = env.step(act)
         if not res.legal:
@@ -172,6 +250,8 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
         "route_choices": choices,
         "config": selected_config,
         "selector_p": selector_p,
+        "cvar_p": cvar_p,
+        "cvar_on": cvar_on,
         "result": st.result or "TRUNC",
         "wave": w,
         "total_waves": total_w,
@@ -179,6 +259,7 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
         "peak_rook": peak_r,
         "steps": steps,
         "wall_s": round(ms / 1000.0, 1),
+        "wave_rows": wave_rows if log_wave_features else None,
     }
 
 
@@ -198,8 +279,22 @@ def main() -> None:
     ap.add_argument("--symmetry", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--chance-tree", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--future-chance-depth", type=int, default=0)
+    ap.add_argument("--always-cvar", action="store_true")
     ap.add_argument("--weights-json", type=Path, default=None)
     ap.add_argument("--selector-pkl", type=Path, default=None)
+    ap.add_argument("--cvar-selector-pkl", type=Path, default=None)
+    ap.add_argument("--wave-cvar-selector-pkl", type=Path, default=None)
+    ap.add_argument("--log-wave-features", action="store_true")
+    ap.add_argument("--next-wave-positions", action="store_true")
+    ap.add_argument("--safe-draw-dominance", action=argparse.BooleanOptionalAction, default=False)
+    ap.add_argument("--safe-draw-min-cd", type=int, default=2)
+    ap.add_argument("--safe-draw-max-enemy-atk", type=int, default=0)
+    ap.add_argument("--safe-draw-time-scale", type=float, default=0.0)
+    ap.add_argument("--safe-draw-prune-attack", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--safe-draw-alert-margin", type=int, default=1)
+    ap.add_argument("--dominance-prune", action=argparse.BooleanOptionalAction, default=False)
+    ap.add_argument("--effective-threat-alert-threshold", type=int, default=7)
+    ap.add_argument("--dominance-shallow-window", type=int, default=3)
     ap.add_argument("--ban-enemy", action="append", default=[],
                     help="Enemy id excluded from route option pools; repeatable")
     ap.add_argument("--label", type=str, default="true_a4_eval")
@@ -232,8 +327,24 @@ def main() -> None:
             "symmetry": args.symmetry,
             "chance_tree": args.chance_tree,
             "future_chance_depth": args.future_chance_depth,
+            "always_cvar": bool(args.always_cvar),
             "weights_json": str(args.weights_json) if args.weights_json else None,
             "selector_pkl": str(args.selector_pkl) if args.selector_pkl else None,
+            "cvar_selector_pkl": str(args.cvar_selector_pkl) if args.cvar_selector_pkl else None,
+            "wave_cvar_selector_pkl": (
+                str(args.wave_cvar_selector_pkl) if args.wave_cvar_selector_pkl else None
+            ),
+            "log_wave_features": bool(args.log_wave_features),
+            "next_wave_positions": bool(args.next_wave_positions),
+            "safe_draw_dominance": bool(args.safe_draw_dominance),
+            "safe_draw_min_cd": int(args.safe_draw_min_cd),
+            "safe_draw_max_enemy_atk": int(args.safe_draw_max_enemy_atk),
+            "safe_draw_time_scale": float(args.safe_draw_time_scale),
+            "safe_draw_prune_attack": bool(args.safe_draw_prune_attack),
+            "safe_draw_alert_margin": int(args.safe_draw_alert_margin),
+            "dominance_prune": bool(args.dominance_prune),
+            "effective_threat_alert_threshold": int(args.effective_threat_alert_threshold),
+            "dominance_shallow_window": int(args.dominance_shallow_window),
             "ban_enemies": list(args.ban_enemy),
         })
     results = []
@@ -262,10 +373,25 @@ def main() -> None:
         "selector_sha256": (
             _sha256(args.selector_pkl) if args.selector_pkl and args.selector_pkl.exists() else None
         ),
+        "cvar_selector_pkl": str(args.cvar_selector_pkl) if args.cvar_selector_pkl else None,
+        "cvar_selector_sha256": (
+            _sha256(args.cvar_selector_pkl)
+            if args.cvar_selector_pkl and args.cvar_selector_pkl.exists() else None
+        ),
+        "wave_cvar_selector_pkl": (
+            str(args.wave_cvar_selector_pkl) if args.wave_cvar_selector_pkl else None
+        ),
+        "wave_cvar_selector_sha256": (
+            _sha256(args.wave_cvar_selector_pkl)
+            if args.wave_cvar_selector_pkl and args.wave_cvar_selector_pkl.exists() else None
+        ),
+        "log_wave_features": bool(args.log_wave_features),
+        "next_wave_positions": bool(args.next_wave_positions),
         "flags": {
             "bitstate": args.bitstate, "sleep": args.sleep, "symmetry": args.symmetry,
             "node_cap": args.node_cap, "layer_beam": args.layer_beam,
             "chance_tree": args.chance_tree, "future_chance_depth": args.future_chance_depth,
+            "always_cvar": bool(args.always_cvar),
             "weights_json": str(args.weights_json) if args.weights_json else None,
         },
         "summary": summary,

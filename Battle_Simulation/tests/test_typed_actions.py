@@ -109,12 +109,23 @@ def test_move_program_actions_cover_every_empty_player_cell(env):
     assert env.state.player_board[1][0] is None
 
 
-def test_move_to_occupied_cell_is_not_legal(env):
+def test_move_to_occupied_cell_swaps_units_and_same_cell_is_illegal(env):
     first = add_player_program(env, "rook", 1, 0)
-    add_player_program(env, "pawn", 0, 0)
-    illegal = Action(
+    second = add_player_program(env, "pawn", 0, 0)
+    swap_action = Action(
         ActionType.MOVE_PROGRAM,
         {"source_id": first.instance_id, "row": 0, "col": 0},
     )
+    same_cell = Action(
+        ActionType.MOVE_PROGRAM,
+        {"source_id": first.instance_id, "row": 1, "col": 0},
+    )
 
-    assert illegal not in GameState(env).legal_actions()
+    legal = GameState(env).legal_actions()
+    assert swap_action in legal
+    assert same_cell not in legal
+
+    result = GameState(env).apply_action(swap_action)
+    assert result.legal
+    assert env.state.player_board[0][0] is first
+    assert env.state.player_board[1][0] is second

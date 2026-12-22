@@ -28,21 +28,37 @@ POOL_VOCAB = sorted(
 )
 
 
-def option_features(stage: int, route: dict[str, Any], pools: dict[str, Any]) -> np.ndarray:
-    """One-hot stage / Boss / route profile / Tier 1-2-3 pools (78 dims)."""
-    freq = np.zeros(3 + len(BOSS_IDS) + len(PROFILES) + 3 * len(POOL_VOCAB), dtype=np.float32)
+def option_features(
+    stage: int,
+    route: dict[str, Any],
+    pools: dict[str, Any],
+    *,
+    pool_vocab: list[str] | None = None,
+    boss_ids: list[str] | None = None,
+    profiles: list[str] | None = None,
+) -> np.ndarray:
+    """One-hot stage / Boss / route profile / Tier 1-2-3 pools.
+
+    The vocabulary must come from the trained pack.  A route model is tied to
+    the A4 pool vocabulary it saw during training; using the live (possibly
+    expanded) A4 tables would silently change the feature width.
+    """
+    pool_vocab = POOL_VOCAB if pool_vocab is None else list(pool_vocab)
+    boss_ids = BOSS_IDS if boss_ids is None else list(boss_ids)
+    profiles = PROFILES if profiles is None else list(profiles)
+    freq = np.zeros(3 + len(boss_ids) + len(profiles) + 3 * len(pool_vocab), dtype=np.float32)
     freq[stage - 1] = 1.0
     off = 3
-    if route["boss_id"] in BOSS_IDS:
-        freq[off + BOSS_IDS.index(route["boss_id"])] = 1.0
-    off += len(BOSS_IDS)
-    if route["route_profile"] in PROFILES:
-        freq[off + PROFILES.index(route["route_profile"])] = 1.0
-    off += len(PROFILES)
+    if route["boss_id"] in boss_ids:
+        freq[off + boss_ids.index(route["boss_id"])] = 1.0
+    off += len(boss_ids)
+    if route["route_profile"] in profiles:
+        freq[off + profiles.index(route["route_profile"])] = 1.0
+    off += len(profiles)
     for tier, key in enumerate(("enemies0", "enemies1", "enemies2")):
         for eid in set(pools[key]):
-            if eid in POOL_VOCAB:
-                freq[off + tier * len(POOL_VOCAB) + POOL_VOCAB.index(eid)] = 1.0
+            if eid in pool_vocab:
+                freq[off + tier * len(pool_vocab) + pool_vocab.index(eid)] = 1.0
     return freq
 
 
@@ -50,7 +66,11 @@ def route_scores(pack: dict[str, Any], stage_options: list[dict[str, Any]], stag
     model = pack["model"]
     values = []
     for opt in stage_options:
-        x = option_features(stage, opt["route"], opt["pools"]).reshape(1, -1)
+        x = option_features(
+            stage, opt["route"], opt["pools"],
+            pool_vocab=pack.get("pool_vocab"), boss_ids=pack.get("boss_ids"),
+            profiles=pack.get("profiles"),
+        ).reshape(1, -1)
         values.append(float(model.predict(x)[0]))
     return values
 
@@ -90,7 +110,11 @@ def stage_features(
     feats: list[float] = []
     preds: list[float] = []
     for opt in opts:
-        f = option_features(stage + 1, opt["route"], opt["pools"])
+        f = option_features(
+            stage + 1, opt["route"], opt["pools"],
+            pool_vocab=route_pack.get("pool_vocab"), boss_ids=route_pack.get("boss_ids"),
+            profiles=route_pack.get("profiles"),
+        )
         feats.extend(f.tolist())
         preds.append(float(route_pack["model"].predict(f.reshape(1, -1))[0]))
     choice = int(route_choices[stage])

@@ -95,7 +95,8 @@ def test_initial_decompile_and_cache_drop_effects(catalog):
         ("e043_ZyriteFragment_z", "TRUE", 8, 1),
         ("e056_VoidSpike_z", "MAGIC", 8, 1),
         ("e073_Lantern_dark", "TRUE", 8, 1),
-        ("e080_Soldier_", "TRUE", 8, 1),
+        ("e080_Soldier_", "PHYSICAL", 8, 1),
+        ("e080_Soldier_", "MAGIC", 8, 2),
         ("e095_ZyriteFragment_z_", "TRUE", 8, 1),
     ],
 )

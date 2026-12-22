@@ -43,9 +43,9 @@ python -m pytest -q
 
 当前裁剪后的核心测试集：
 
-- **280 tests passed**；
-- 其中 C++ 核心/对齐相关测试共 **17** 个：
-  `tests/test_cpp_core.py`（12 个）和 `tests/test_cpp_alignment.py`（5 个）；
+- **302 tests passed**；
+- 其中 C++ 核心/对齐相关测试共 **37** 个：
+  `tests/test_cpp_core.py`（32 个）和 `tests/test_cpp_alignment.py`（5 个）；
 - 相关命令子集：
 
 ```powershell
@@ -58,12 +58,12 @@ python -m pytest -q tests/test_cpp_core.py tests/test_cpp_alignment.py
 - 隐藏牌序反转后，C++ 搜索动作/分数/节点数不变（零泄漏）；
 - OpenMP 多线程 BFS 的可复现性；
 - `max_depth=0`（深度不限、受节点上限约束）；
-- 53 维评估特征与 C++ 权重点积的一致性；
+- 54 维评估特征与 C++ 权重点积的一致性；
 - 搜索吞吐下限（测试断言 `> 50,000 nodes/s`）；
-- C++ `Set`/`Unreach`/Pareto/Star1/CVaR 等开关的基本行为。
+- C++ `Set`/`Unreach`/Pareto/Star1/CVaR 等开关的基本行为；
+- 原生 A4 的 section0 / Navigation / 25 波流程及 Checkmate/Rook/Red.ghst/Soldier 修复。
 
-> 完整测试集比 C++ 子集慢得多：本机完整 280 项约需 10 分钟；C++ 子集约 9 秒
-> （首次运行还需编译）。这是研究代码，不是轻量单元测试集合。
+> 本次验证：完整 302 项测试约 22 秒；C++ 子集约 4 秒（首次运行还需编译）。
 
 ## 3. C++ 求解器快速验证
 
@@ -78,44 +78,58 @@ python scripts/cpp_search_demo.py --benchmark
 
 本次整理仓库时的参考输出（机器相关，仅供量级参考）：
 
-- BFS 消融：`5,399 expanded / 25.7 ms / 210,126.9 nodes/s`；
-- native episode：120 steps、1,985,553 nodes、2,356.4 ms、
-  **842,620.3 nodes/s**；
+- BFS 消融：`5,517 expanded / 10.2 ms / 541,945.0 nodes/s`；
+- native episode：120 steps、2,662,470 nodes、1,951.1 ms、
+  **1,364,622.5 nodes/s**；
 - 搜索器使用 4 个 OpenMP 线程。
 
 不同 CPU、编译器、线程数和搜索预算会改变绝对数值；测试只对吞吐下限做断言。
 
-## 4. 真实 A4 50 图 checkpoint（43/50）
+## 4. Native A4 50 图 checkpoint
 
-本仓库附带一个冻结的参考结果：
+当前代码对应 25 波、初始 HP 16、带 section0 与 Navigation 路线选择器的原生 A4
+流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带两个冻结
+参考结果：
 
-[`Battle_Simulation/repro/true_a4/reference_acceptance50_2026121902.json`](Battle_Simulation/repro/true_a4/reference_acceptance50_2026121902.json)
+| suite | 文件 | 结果 |
+|---|---|---|
+| `2026121905` | [`reference_2026121905.json`](Battle_Simulation/repro/true_a4/reference_2026121905.json) | **46/50 = 92%** |
+| `2026122301`（blind） | [`reference_blind50_2026122301.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122301.json) | **43/50 = 86%** |
 
-它包含：
+两个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
+当前代码在这两套上的合计为 **89/100**；90% 目标仍未达到。
 
-- 50 个随机地图种子；
-- 每个地图的三个阶段路线选择 `route_choices`；
-- 原始参考结果：**43/50 = 86%**；
-- 搜索口径：`enable_crisis_cvar=True`、`enable_star1=True`、
-  `stop_at_wave_clear=True`、`enable_enemy_chance_tree=True`、
-  `node_cap=280000`、`layer_beam=128`、bitstate/sleep/general symmetry 关闭。
+搜索口径（两个 checkpoint 相同）：`bitstate/sleep/general symmetry` 打开，
+`always_cvar` 打开，`node_cap=280000`，`layer_beam=128`，`enable_enemy_chance_tree=True`，
+`future_chance_depth=0`。
 
 复现命令（在 `Battle_Simulation` 目录）：
 
 ```powershell
+# 46/50
 python repro/true_a4/run_true_a4_eval.py `
-  --suite-seed 2026121902 --num-maps 50 `
+  --suite-seed 2026121905 --num-maps 50 `
   --workers 4 --omp-threads 4 `
-  --no-bitstate --no-sleep --no-symmetry `
-  --route-choices-json repro/true_a4/reference_acceptance50_2026121902.json `
-  --label acceptance50_2026121902_v5off `
-  --output repro/true_a4/reproduced_acceptance50_2026121902.json
+  --always-cvar `
+  --route-choices-json repro/true_a4/reference_2026121905.json `
+  --label reproduced_2026121905 `
+  --output repro/true_a4/reproduced_2026121905.json
+
+# 43/50 blind
+python repro/true_a4/run_true_a4_eval.py `
+  --suite-seed 2026122301 --num-maps 50 `
+  --workers 4 --omp-threads 4 `
+  --always-cvar `
+  --route-choices-json repro/true_a4/reference_blind50_2026122301.json `
+  --label reproduced_2026122301 `
+  --output repro/true_a4/reproduced_2026122301.json
 ```
 
-运行时间较长：50 张图，每张图最多 600 个决策步，且每个决策都要做 C++ 搜索；
-参考机器上通常是数十分钟量级。输出中的 `summary` 应为：
+运行时间较长：50 张图，每张图最多 600 个决策步，每个决策都做 C++ 搜索；参考
+机器上通常是数十分钟量级。输出中的 `summary` 应分别为：
 
 ```json
+{"episodes": 50, "wins": 46, "win_rate": 0.92}
 {"episodes": 50, "wins": 43, "win_rate": 0.86}
 ```
 
@@ -123,34 +137,29 @@ python repro/true_a4/run_true_a4_eval.py `
 
 ```powershell
 python repro/true_a4/run_true_a4_eval.py `
-  --seeds 476771922 --workers 1 --omp-threads 4 `
+  --seeds 1214384805 --workers 1 --omp-threads 4 `
   --node-cap 280000 --layer-beam 128 `
-  --no-bitstate --no-sleep --no-symmetry `
-  --route-choices-json repro/true_a4/reference_acceptance50_2026121902.json `
+  --always-cvar `
+  --route-choices-json repro/true_a4/reference_blind50_2026122301.json `
   --label reference_one_map `
   --output repro/true_a4/reproduced_one_map.json
 ```
 
-种子 `476771922` 在参考结果中是 WIN。它会使用冻结的路线选择和完整的
-`node_cap=280000 / layer_beam=128`，因此仍需数分钟。**这不是 90% 目标的验收**。
-
-打包时的单图全预算验证（2026-12-19，参考机器，1 worker × 4 OpenMP threads）：
-`WIN`，到达 **W22/21**，终局 HP **19**，耗时约 **294 s**，与参考文件中的
-`476771922` 结果一致。
+种子 `1214384805` 在 blind 参考结果中是 WIN（W26/25、终局 HP 1）。**这不是
+90% 目标的验收**。
 
 ### 这个 checkpoint 是什么、不是什么
 
 是：
 
 - 一个**动作级 C++ 搜索**结果；
-- 路线选择是冻结的 `route_v5off_160` 模型在 suite `2026121902` 上产生的；
+- 路线选择来自冻结的 `route_win_v5off_160` 路线选择结果；
 - 给定路线选择 + seed + 搜索参数后，搜索过程是确定性的，可复现。
 
 不是：
 
 - 路线价值模型的训练/推理复现（路线模型权重未包含）；
-- 一个干净的最终验收集（这套 50 图已经参与过观察和诊断）；
-- 90% / oracle 95% 目标的达成证明。目标仍未达到；
+- 一个最终 90% 验收结果（90% 目标仍未达到）；
 - 单一无外部选择器、完全端到端的通用智能体成绩。
 
 ## 5. C++ 求解器本身包含什么
@@ -163,9 +172,10 @@ python repro/true_a4/run_true_a4_eval.py `
 - public canonical state hash、bitstate 过滤；
 - partial-order reduction、sleep sets、mirror symmetry、机制不可达剪枝；
 - 同层 11 维 Pareto 支配剪枝；
-- 53 维线性评估 + 时间/死亡叶惩罚；
+- 54 维线性评估 + 时间/死亡叶惩罚；
 - 隐藏牌序零泄漏的双世界抽牌、根节点分层抽牌 chance node + Star1 上界；
-- 危机/Boss 多世界 CVaR（均值 + CVaR − 下行半偏差）；
+- 危机/Boss 多世界 CVaR（均值 + CVaR − 下行半偏差），支持 `always_cvar`；
+- 原生 A4 的 section0 / Navigation / 25 波流程和 16 HP 初始状态；
 - 匿名下一波/跨阶段机会值；
 - OpenMP 并行，线程结果按固定顺序合并；
 - 可选 DFS 树搜索（nogoods/backjump）仅作 A/B，默认不用。

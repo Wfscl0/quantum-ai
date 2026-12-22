@@ -33,8 +33,8 @@ Battle_Simulation/
   cpp_core/               C++17 模拟/搜索核心（5 个头文件/源文件）
   search/evaluate.py      Python 启发式评估
   scripts/                CLI 与 C++ 求解器 demo
-  tests/                  280 个核心测试
-  repro/true_a4/          真实 A4 50 图 checkpoint 的复现入口
+  tests/                  302 个核心测试
+  repro/true_a4/          Native A4 50 图 checkpoint 的复现入口
 enemy_data/               最小敌人数值表
 wave_data/scenarios/      12 个 canonical 场景 YAML
 docs/                     算法/文献说明、A4 候选池数据
@@ -62,13 +62,13 @@ python scripts/cpp_search_demo.py --benchmark
 
 当前验证结果：
 
-- 裁剪后的 280 个 Python/C++ 核心测试全部通过；
-- 其中 17 个 C++ 核心/对齐测试覆盖 Python↔C++ 逐步等价、隐藏牌序零泄漏、
+- 裁剪后的 302 个 Python/C++ 核心测试全部通过；
+- 其中 37 个 C++ 核心/对齐测试覆盖 Python↔C++ 逐步等价、隐藏牌序零泄漏、
   OpenMP 确定性以及搜索吞吐；
 - 在本仓库的参考机器上，`cpp_search_demo.py --benchmark` 的 native episode
-  约为 **0.84M nodes/s**（具体数值取决于 CPU 和搜索预算）；
-- 全预算单图复跑 `476771922`：`WIN`、W22/21、终局 HP 19（约 294 s），与冻结的
-  50 图参考结果一致。
+  约为 **1.36M nodes/s**（具体数值取决于 CPU 和搜索预算）；
+- 当前代码在 25 波、16 HP 原生 A4 上：suite 2026121905 **46/50**、
+  全新 blind suite 2026122301 **43/50**，合计 **89/100**；90% 目标仍未达到。
 
 ## 复现成果
 
@@ -76,13 +76,14 @@ python scripts/cpp_search_demo.py --benchmark
 
 - 环境、构建、测试命令；
 - C++/Python 等价性、零泄漏和吞吐验证；
-- 真实 A4 50 图 checkpoint：**43/50**（使用冻结的路线选择和固定 `v5off`
-  搜索配置）；这是可复现的历史 checkpoint，**不是最终 90% 验收结果**；
+- Native A4 50 图 checkpoint：**46/50** 与 blind **43/50**（冻结路线选择；
+  25 波、16 HP、`always_cvar`）；**不是最终 90% 验收结果**；
 - 路线价值模型、训练轨迹和 90% 目标为什么没有被算作本仓库的可复现成果。
 
 ## 算法与文献
 
 - [C++ 求解器算法说明与参考文献](docs/ALGORITHMS_AND_REFERENCES.md)
+- [Native A4 25 波流程](docs/A4_NATIVE_FLOW.md)
 - [A0–A4 候选池：group 映射、候选池与 Boss 卡池](docs/A4_CANDIDATE_POOLS.md)
 - [Python 模拟器 API](Battle_Simulation/README.md)
 - [场景 YAML 格式](wave_data/scenarios/README.md)
