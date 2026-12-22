@@ -6,15 +6,17 @@ checkpoints:
 ```text
 reference_2026121905.json            suite 2026121905 reference, 45/50
 reference_blind50_2026122301.json    blind suite 2026122301 reference, 46/50
+reference_blind50_2026122401.json    blind suite 2026122401 reference, 44/50
 run_true_a4_eval.py                  action-level C++ search around fixed routes
 route_features.py                    route-model feature helper
 wave_features.py                     per-wave feature helper
 true_a4_utils.py                     deterministic suite seeds / hidden-future helpers
 ```
 
-Both reference files contain 50 map seeds, the route choices used for each map,
-and the original outcomes: **45/50 = 90%** on suite `2026121905` and
-**46/50 = 92%** on blind suite `2026122301` (combined **91/100**).
+The reference files contain 50 map seeds each, the route choices used for each
+map, and the original outcomes: **45/50 = 90%** on suite `2026121905`,
+**46/50 = 92%** on blind suite `2026122301`, and **44/50 = 88%** on blind suite
+`2026122401` (combined **135/150 = 90.0%**).
 
 The checkpoint uses the native A4 layout:
 

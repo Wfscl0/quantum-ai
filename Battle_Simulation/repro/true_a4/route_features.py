@@ -79,6 +79,7 @@ def route_choices_from_pack(
     pack: dict[str, Any],
     option_level: dict[str, Any],
     banned_enemies: set[str] | None = None,
+    prefer_stage1_boss: str | None = None,
 ) -> list[int]:
     banned = set(banned_enemies or ())
     choices = []
@@ -95,6 +96,10 @@ def route_choices_from_pack(
         ]
         if not allowed:
             allowed = list(range(len(opts)))
+        if stage == 0 and prefer_stage1_boss:
+            preferred = [i for i in allowed if opts[i]["route"].get("boss_id") == prefer_stage1_boss]
+            if preferred:
+                allowed = preferred
         choices.append(int(max(allowed, key=lambda i: values[i])))
     return choices
 

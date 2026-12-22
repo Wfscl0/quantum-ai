@@ -88,7 +88,10 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
     if choices is None:
         pack = pickle.load(open(job["route_policy_pkl"], "rb"))
         choices = route_choices_from_pack(
-            pack, option_level, banned_enemies=set(job.get("ban_enemies") or [])
+            pack,
+            option_level,
+            banned_enemies=set(job.get("ban_enemies") or []),
+            prefer_stage1_boss=job.get("prefer_stage1_boss"),
         )
     level = materialize_a4_level(catalog, option_level, choices)
     placeholder_options = generate_a4_route_options(catalog, A4GenerationConfig(seed=PLACEHOLDER_SEED))
@@ -297,6 +300,8 @@ def main() -> None:
     ap.add_argument("--dominance-shallow-window", type=int, default=3)
     ap.add_argument("--ban-enemy", action="append", default=[],
                     help="Enemy id excluded from route option pools; repeatable")
+    ap.add_argument("--prefer-stage1-boss", type=str, default=None,
+                    help="Prefer Stage 1 route options with this boss_id when available")
     ap.add_argument("--label", type=str, default="true_a4_eval")
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
@@ -346,6 +351,7 @@ def main() -> None:
             "effective_threat_alert_threshold": int(args.effective_threat_alert_threshold),
             "dominance_shallow_window": int(args.dominance_shallow_window),
             "ban_enemies": list(args.ban_enemy),
+            "prefer_stage1_boss": args.prefer_stage1_boss,
         })
     results = []
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as ex:
@@ -369,6 +375,7 @@ def main() -> None:
         "num_maps": len(seeds),
         "route_policy": route_meta,
         "ban_enemies": list(args.ban_enemy),
+        "prefer_stage1_boss": args.prefer_stage1_boss,
         "selector_pkl": str(args.selector_pkl) if args.selector_pkl else None,
         "selector_sha256": (
             _sha256(args.selector_pkl) if args.selector_pkl and args.selector_pkl.exists() else None
