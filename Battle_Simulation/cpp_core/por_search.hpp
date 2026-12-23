@@ -1263,7 +1263,10 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
     fn.val = public_value(root, ew);
     frontier.push_back(fn);
 
+    const bool use_horizon = (root.wave_idx < 10);
     double best_v = fn.val;
+    bool has_clear = false;
+    double best_clear = VAL_MIN;
     std::unordered_set<uint64_t> visited;
     visited.reserve(256);
     visited.insert(public_canonical_hash(root, true));
@@ -1271,6 +1274,8 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
     for (int d = 0; d < depth && !frontier.empty(); ++d) {
         std::vector<FrontierNode> nxt;
         nxt.reserve(frontier.size() * 6);
+        bool any_dead_layer = false;
+        bool any_dup_layer = false;
         for (size_t fi = 0; fi < frontier.size(); ++fi) {
             const auto& cur = frontier[fi];
             FilteredAction acts[MAX_LEGAL_ACTIONS];
@@ -1280,8 +1285,13 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
                 uint64_t dseed = cur.st.rng_state + 4099ULL * static_cast<uint64_t>(d + 1) + 1009ULL * static_cast<uint64_t>(fi) + 131ULL * static_cast<uint64_t>(i);
                 if (!step_action_zero_leak(cur.st, ctx, acts[i].act, dseed, ew, ch, nodes_acc, root_wave_idx)) continue;
                 if (ch.terminal) {
-                    double tv = public_value(ch, ew);
-                    if (tv > best_v) best_v = tv;
+                    if (use_horizon) {
+                        if (ch.result == 1) return VAL_MAX;
+                        any_dead_layer = true;
+                    } else {
+                        double tv = public_value(ch, ew);
+                        if (tv > best_v) best_v = tv;
+                    }
                     continue;
                 }
                 if (root_wave_idx >= 0 && ch.wave_idx > root_wave_idx) {
@@ -1289,19 +1299,38 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
                     BattleState clean = ch;
                     std::memset(clean.enemy, 0, sizeof(clean.enemy));
                     double wv = use_enemy_chance ? eval_anonymous_next_wave_chance(clean, ctx, nodes_acc, ew) : public_value(clean, ew);
-                    if (wv > best_v) best_v = wv;
+                    if (use_horizon) {
+                        if (!has_clear || wv > best_clear) { best_clear = wv; has_clear = true; }
+                    } else if (wv > best_v) {
+                        best_v = wv;
+                    }
                     continue;
                 }
                 uint64_t hk = public_canonical_hash(ch, true);
-                if (!visited.insert(hk).second) continue;
+                if (!visited.insert(hk).second) {
+                    any_dup_layer = true;
+                    continue;
+                }
                 FrontierNode child{};
                 child.st = ch;
                 child.last_por = acts[i].next_por_key;
                 child.last_move_src = (acts[i].act.type == ACT_MOVE_PROGRAM) ? static_cast<int>(acts[i].act.b * BOARD_COLS + acts[i].act.c) : -1;
                 child.val = public_value(ch, ew);
-                if (child.val > best_v) best_v = child.val;
+                if (!use_horizon && child.val > best_v) best_v = child.val;
                 nxt.push_back(child);
             }
+        }
+        if (use_horizon && nxt.empty()) {
+            if (has_clear) return best_clear;
+            double best_f = VAL_MIN;
+            for (const auto& n : frontier) {
+                if (n.val > best_f) best_f = n.val;
+            }
+            if (any_dup_layer) return best_f;
+            if (any_dead_layer) {
+                return (d == 0) ? VAL_MIN : std::max(NONTERM_VAL_MIN, best_f + ew.dead_leaf_penalty);
+            }
+            return best_f;
         }
         if (nxt.size() > 1) {
             pareto_prune_vec(nxt, false);
@@ -1312,6 +1341,13 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
             }
         }
         frontier.swap(nxt);
+    }
+    if (use_horizon) {
+        double best_f = VAL_MIN;
+        for (const auto& n : frontier) {
+            if (n.val > best_f) best_f = n.val;
+        }
+        return has_clear ? std::max(best_clear, best_f) : best_f;
     }
     return best_v;
 }

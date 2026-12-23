@@ -71,7 +71,10 @@ def route_scores(pack: dict[str, Any], stage_options: list[dict[str, Any]], stag
             pool_vocab=pack.get("pool_vocab"), boss_ids=pack.get("boss_ids"),
             profiles=pack.get("profiles"),
         ).reshape(1, -1)
-        values.append(float(model.predict(x)[0]))
+        if hasattr(model, "predict_proba"):
+            values.append(float(model.predict_proba(x)[:, 1][0]))
+        else:
+            values.append(float(model.predict(x)[0]))
     return values
 
 

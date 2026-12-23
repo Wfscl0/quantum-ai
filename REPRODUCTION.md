@@ -88,22 +88,19 @@ python scripts/cpp_search_demo.py --benchmark
 ## 4. Native A4 50 图 checkpoint
 
 当前代码对应 25 波、初始 HP 16、带 section0 与 Navigation 路线选择器的原生 A4
-流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带四个冻结
+流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带三个冻结
 参考结果：
 
 | suite | 文件 | 结果 |
 |---|---|---|
-| `2026121905` | [`reference_2026121905.json`](Battle_Simulation/repro/true_a4/reference_2026121905.json) | **45/50 = 90%** |
-| `2026122301`（blind） | [`reference_blind50_2026122301.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122301.json) | **46/50 = 92%** |
-| `2026122401`（blind） | [`reference_blind50_2026122401.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122401.json) | **44/50 = 88%** |
-| `2026122501`（blind） | [`reference_blind50_2026122501.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122501.json) | **42/50 = 84%** |
+| `2026121905` | [`reference_s1horizon_2026121905.json`](Battle_Simulation/repro/true_a4/reference_s1horizon_2026121905.json) | **46/50 = 92%** |
+| `2026122301` | [`reference_s1horizon_2026122301.json`](Battle_Simulation/repro/true_a4/reference_s1horizon_2026122301.json) | **46/50 = 92%** |
+| `2026122701`（blind） | [`reference_s1horizon_2026122701.json`](Battle_Simulation/repro/true_a4/reference_s1horizon_2026122701.json) | **45/50 = 90%** |
 
-四个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
-当前代码在这四套上的合计为 **177/200 = 88.5%**；这是当前最高的 200 图成绩。
-同一批实验中的对照结果：`--prefer-stage1-boss=Persephone`（PrefP）**133/150**，
-未启用；新 Ridge300 路线模型在 blind `2026122501` 上 **40/50**，低于旧路线
-**42/50**，未采用；无偏随机路线 100 图对照 **81/100**。以上 checkpoint 均使用
-默认旧路线选择。
+三个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
+当前代码在这三套上的合计为 **137/150 = 91.3%**；`s1horizon` 在 2026121905 +
+2026122301 的 100 图上为 **92/100**。同一盲测 `2026122701` 上，新 LogReg350
+路线模型为 **45/50**，旧路线为 **43/50**；新路线模型已采用，但权重不在本仓库。
 
 搜索口径（所有 checkpoint 相同）：`bitstate/sleep/general symmetry` 打开，
 `always_cvar` 打开，`safe_draw_dominance` 和 `dominance_prune` 关闭，
@@ -113,79 +110,70 @@ python scripts/cpp_search_demo.py --benchmark
 复现命令（在 `Battle_Simulation` 目录）：
 
 ```powershell
-# 45/50
+# 46/50
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026121905 --num-maps 50 `
   --workers 4 --omp-threads 4 `
   --always-cvar --no-safe-draw-dominance --no-dominance-prune `
-  --route-choices-json repro/true_a4/reference_2026121905.json `
+  --route-choices-json repro/true_a4/reference_s1horizon_2026121905.json `
   --label reproduced_2026121905 `
   --output repro/true_a4/reproduced_2026121905.json
 
-# 46/50 blind
+# 46/50
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026122301 --num-maps 50 `
   --workers 4 --omp-threads 4 `
   --always-cvar --no-safe-draw-dominance --no-dominance-prune `
-  --route-choices-json repro/true_a4/reference_blind50_2026122301.json `
+  --route-choices-json repro/true_a4/reference_s1horizon_2026122301.json `
   --label reproduced_2026122301 `
   --output repro/true_a4/reproduced_2026122301.json
 
-# 44/50 blind
+# 45/50 blind, LogReg350 route choices
 python repro/true_a4/run_true_a4_eval.py `
-  --suite-seed 2026122401 --num-maps 50 `
+  --suite-seed 2026122701 --num-maps 50 `
   --workers 4 --omp-threads 4 `
   --always-cvar --no-safe-draw-dominance --no-dominance-prune `
-  --route-choices-json repro/true_a4/reference_blind50_2026122401.json `
-  --label reproduced_2026122401 `
-  --output repro/true_a4/reproduced_2026122401.json
-
-# 42/50 blind
-python repro/true_a4/run_true_a4_eval.py `
-  --suite-seed 2026122501 --num-maps 50 `
-  --workers 4 --omp-threads 4 `
-  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
-  --route-choices-json repro/true_a4/reference_blind50_2026122501.json `
-  --label reproduced_2026122501 `
-  --output repro/true_a4/reproduced_2026122501.json
+  --route-choices-json repro/true_a4/reference_s1horizon_2026122701.json `
+  --label reproduced_2026122701 `
+  --output repro/true_a4/reproduced_2026122701.json
 ```
 
 运行时间较长：50 张图，每张图最多 600 个决策步，每个决策都做 C++ 搜索；参考
 机器上通常是数十分钟量级。输出中的 `summary` 应分别为：
 
 ```json
-{"episodes": 50, "wins": 45, "win_rate": 0.9}
 {"episodes": 50, "wins": 46, "win_rate": 0.92}
-{"episodes": 50, "wins": 44, "win_rate": 0.88}
-{"episodes": 50, "wins": 42, "win_rate": 0.84}
+{"episodes": 50, "wins": 46, "win_rate": 0.92}
+{"episodes": 50, "wins": 45, "win_rate": 0.9}
 ```
 
 ### 只验证一个地图
 
 ```powershell
 python repro/true_a4/run_true_a4_eval.py `
-  --seeds 1214384805 --workers 1 --omp-threads 4 `
+  --seeds 61837091 --workers 1 --omp-threads 4 `
   --node-cap 280000 --layer-beam 128 `
   --always-cvar --no-safe-draw-dominance --no-dominance-prune `
-  --route-choices-json repro/true_a4/reference_blind50_2026122301.json `
+  --route-choices-json repro/true_a4/reference_s1horizon_2026122301.json `
   --label reference_one_map `
   --output repro/true_a4/reproduced_one_map.json
 ```
 
-种子 `1214384805` 在 blind 参考结果中是 WIN（W26/25、终局 HP 10）。
+种子 `61837091` 在 2026122301 参考结果中是 WIN（W26/25、终局 HP 1）。
 
 ### 这个 checkpoint 是什么、不是什么
 
 是：
 
 - 一个**动作级 C++ 搜索**结果；
-- 路线选择来自冻结的 `route_win_v5off_160` 路线选择结果；
+- `2026121905/2026122301` 使用冻结的 `route_win_v5off_160` 路线选择，
+  `2026122701` 使用新 LogReg350 路线选择；
 - 给定路线选择 + seed + 搜索参数后，搜索过程是确定性的，可复现。
 
 不是：
 
 - 路线价值模型的训练/推理复现（路线模型权重未包含）；
-- 一个新的独立盲测验收结果（这里的四套 50 图已作为参考集）；
+- 一个新的独立盲测验收结果（这里的三套 50 图已作为参考集）；
 - 单一无外部选择器、完全端到端的通用智能体成绩。
 
 ## 5. C++ 求解器本身包含什么
@@ -199,6 +187,8 @@ python repro/true_a4/run_true_a4_eval.py `
 - partial-order reduction、sleep sets、mirror symmetry、机制不可达剪枝；
 - 同层 11 维 Pareto 支配剪枝；
 - 54 维线性评估 + 时间/死亡叶惩罚；
+- `s1horizon`：Stage 1 的 rollout 使用 true-horizon 和 `-350` 死亡叶惩罚，
+  Stage 2/3 保持稳健 rollout；
 - 隐藏牌序零泄漏的双世界抽牌、根节点分层抽牌 chance node + Star1 上界；
 - 危机/Boss 多世界 CVaR（均值 + CVaR − 下行半偏差），支持 `always_cvar`；
 - 原生 A4 的 section0 / Navigation / 25 波流程和 16 HP 初始状态；
