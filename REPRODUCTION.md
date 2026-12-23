@@ -88,7 +88,7 @@ python scripts/cpp_search_demo.py --benchmark
 ## 4. Native A4 50 图 checkpoint
 
 当前代码对应 25 波、初始 HP 16、带 section0 与 Navigation 路线选择器的原生 A4
-流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带三个冻结
+流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带四个冻结
 参考结果：
 
 | suite | 文件 | 结果 |
@@ -96,11 +96,14 @@ python scripts/cpp_search_demo.py --benchmark
 | `2026121905` | [`reference_2026121905.json`](Battle_Simulation/repro/true_a4/reference_2026121905.json) | **45/50 = 90%** |
 | `2026122301`（blind） | [`reference_blind50_2026122301.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122301.json) | **46/50 = 92%** |
 | `2026122401`（blind） | [`reference_blind50_2026122401.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122401.json) | **44/50 = 88%** |
+| `2026122501`（blind） | [`reference_blind50_2026122501.json`](Battle_Simulation/repro/true_a4/reference_blind50_2026122501.json) | **42/50 = 84%** |
 
-三个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
-当前代码在这三套上的合计为 **135/150 = 90.0%**；这是当前最高的 150 图成绩。
-同一轮还测试了 `--prefer-stage1-boss=Persephone`（PrefP）：**133/150**，
-未启用；以上 checkpoint 均为默认路线选择。
+四个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
+当前代码在这四套上的合计为 **177/200 = 88.5%**；这是当前最高的 200 图成绩。
+同一批实验中的对照结果：`--prefer-stage1-boss=Persephone`（PrefP）**133/150**，
+未启用；新 Ridge300 路线模型在 blind `2026122501` 上 **40/50**，低于旧路线
+**42/50**，未采用；无偏随机路线 100 图对照 **81/100**。以上 checkpoint 均使用
+默认旧路线选择。
 
 搜索口径（所有 checkpoint 相同）：`bitstate/sleep/general symmetry` 打开，
 `always_cvar` 打开，`safe_draw_dominance` 和 `dominance_prune` 关闭，
@@ -136,6 +139,15 @@ python repro/true_a4/run_true_a4_eval.py `
   --route-choices-json repro/true_a4/reference_blind50_2026122401.json `
   --label reproduced_2026122401 `
   --output repro/true_a4/reproduced_2026122401.json
+
+# 42/50 blind
+python repro/true_a4/run_true_a4_eval.py `
+  --suite-seed 2026122501 --num-maps 50 `
+  --workers 4 --omp-threads 4 `
+  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
+  --route-choices-json repro/true_a4/reference_blind50_2026122501.json `
+  --label reproduced_2026122501 `
+  --output repro/true_a4/reproduced_2026122501.json
 ```
 
 运行时间较长：50 张图，每张图最多 600 个决策步，每个决策都做 C++ 搜索；参考
@@ -145,6 +157,7 @@ python repro/true_a4/run_true_a4_eval.py `
 {"episodes": 50, "wins": 45, "win_rate": 0.9}
 {"episodes": 50, "wins": 46, "win_rate": 0.92}
 {"episodes": 50, "wins": 44, "win_rate": 0.88}
+{"episodes": 50, "wins": 42, "win_rate": 0.84}
 ```
 
 ### 只验证一个地图
@@ -172,7 +185,7 @@ python repro/true_a4/run_true_a4_eval.py `
 不是：
 
 - 路线价值模型的训练/推理复现（路线模型权重未包含）；
-- 一个新的独立盲测验收结果（这里的三套 50 图已作为参考集）；
+- 一个新的独立盲测验收结果（这里的四套 50 图已作为参考集）；
 - 单一无外部选择器、完全端到端的通用智能体成绩。
 
 ## 5. C++ 求解器本身包含什么
