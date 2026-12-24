@@ -57,7 +57,7 @@ The C++17 implementation lives in [`cpp_core/`](cpp_core/):
 | `c_api.cpp` | C ABI consumed by cffi |
 | `checkmate_sim/cpp_engine.py` | Auto-build, ABI checks, state sync and search wrapper |
 
-First use builds `cpp_core/build/checkmate_cpp.dll` automatically with `g++`.
+First use builds `cpp_core/build/checkmate_cpp.{dll,so,dylib}` automatically with `g++`.
 The build directory is ignored by git.
 
 ```python

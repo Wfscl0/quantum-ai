@@ -6,9 +6,9 @@
 
 | 项目 | 值 |
 |---|---|
-| OS | Windows 11 |
+| OS | Windows 11（本地）/ Ubuntu（CI） |
 | Python | 3.12.10 |
-| g++ | 14.2.0（MinGW，支持 OpenMP） |
+| g++ | 14.2.0（MinGW，本地）/ 发行版 g++（CI） |
 | cffi | 1.17.1 |
 | numpy | 1.26.4 |
 | PyYAML | 6.0.2 |
@@ -26,12 +26,12 @@ cffi 调用 `g++` 自动编译：
 
 ```text
 cpp_core/c_api.cpp
-  -> cpp_core/build/checkmate_cpp.dll
+  -> cpp_core/build/checkmate_cpp.{dll,so,dylib}
 ```
 
 编译产物在 `.gitignore` 中，不入库。Windows 下 `g++` 需要出现在 `PATH`，或者放在
-`cpp_engine.py` 里列出的 MinGW 路径之一。当前桥接代码按 Windows 的 MinGW/OpenMP
-链接方式验证；其他平台需要自行调整编译参数。
+`cpp_engine.py` 里列出的 MinGW 路径之一；Linux/macOS 使用 `PATH` 中的 `g++`。
+仓库 CI 分别在 Ubuntu 和 Windows 上运行同一套测试。
 
 ## 2. 核心验证
 
@@ -63,7 +63,7 @@ python -m pytest -q tests/test_cpp_core.py tests/test_cpp_alignment.py
 - C++ `Set`/`Unreach`/Pareto/Star1/CVaR 等开关的基本行为；
 - 原生 A4 的 section0 / Navigation / 25 波流程及 Checkmate/Rook/Red.ghst/Soldier 修复。
 
-> 本次验证：完整 302 项测试约 22 秒；C++ 子集约 4 秒（首次运行还需编译）。
+> 本次验证：完整 302 项测试约 38 秒；C++ 子集约 4 秒（首次运行还需编译）。
 
 ## 3. C++ 求解器快速验证
 
@@ -103,7 +103,7 @@ python scripts/cpp_search_demo.py --benchmark
 路线模型为 **45/50**，旧路线为 **43/50**；新路线模型已采用，但权重不在本仓库。
 
 搜索口径（所有 checkpoint 相同）：`bitstate/sleep/general symmetry` 打开，
-`always_cvar` 打开，`safe_draw_dominance` 和 `dominance_prune` 关闭，
+`always_cvar` 打开，`safe_draw_dominance` 关闭（dominance-prune 参数已移除），
 `node_cap=280000`，`layer_beam=128`，`enable_enemy_chance_tree=True`，
 `future_chance_depth=0`。
 
@@ -114,7 +114,7 @@ python scripts/cpp_search_demo.py --benchmark
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026121905 --num-maps 50 `
   --workers 4 --omp-threads 4 `
-  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
+  --always-cvar --no-safe-draw-dominance `
   --route-choices-json repro/true_a4/reference_s1horizon_2026121905.json `
   --label reproduced_2026121905 `
   --output repro/true_a4/reproduced_2026121905.json
@@ -123,7 +123,7 @@ python repro/true_a4/run_true_a4_eval.py `
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026122301 --num-maps 50 `
   --workers 4 --omp-threads 4 `
-  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
+  --always-cvar --no-safe-draw-dominance `
   --route-choices-json repro/true_a4/reference_s1horizon_2026122301.json `
   --label reproduced_2026122301 `
   --output repro/true_a4/reproduced_2026122301.json
@@ -132,7 +132,7 @@ python repro/true_a4/run_true_a4_eval.py `
 python repro/true_a4/run_true_a4_eval.py `
   --suite-seed 2026122701 --num-maps 50 `
   --workers 4 --omp-threads 4 `
-  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
+  --always-cvar --no-safe-draw-dominance `
   --route-choices-json repro/true_a4/reference_s1horizon_2026122701.json `
   --label reproduced_2026122701 `
   --output repro/true_a4/reproduced_2026122701.json
@@ -153,7 +153,7 @@ python repro/true_a4/run_true_a4_eval.py `
 python repro/true_a4/run_true_a4_eval.py `
   --seeds 61837091 --workers 1 --omp-threads 4 `
   --node-cap 280000 --layer-beam 128 `
-  --always-cvar --no-safe-draw-dominance --no-dominance-prune `
+  --always-cvar --no-safe-draw-dominance `
   --route-choices-json repro/true_a4/reference_s1horizon_2026122301.json `
   --label reference_one_map `
   --output repro/true_a4/reproduced_one_map.json

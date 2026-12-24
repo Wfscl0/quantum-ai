@@ -107,6 +107,34 @@ def route_choices_from_pack(
     return choices
 
 
+def route_choices_rule(
+    option_level: dict[str, Any],
+    banned_enemies: set[str] | None = None,
+    prefer_stage1_boss: str | None = None,
+) -> list[int]:
+    """Zero-dependency deterministic route baseline (first allowed option)."""
+    banned = set(banned_enemies or ())
+    choices: list[int] = []
+    for stage in range(3):
+        opts = option_level["route_options"][stage]
+        allowed = [
+            i for i, opt in enumerate(opts)
+            if not any(
+                eid in banned
+                for key in ("enemies0", "enemies1", "enemies2")
+                for eid in opt["pools"].get(key, ())
+            )
+        ]
+        if not allowed:
+            allowed = list(range(len(opts)))
+        if stage == 0 and prefer_stage1_boss:
+            preferred = [i for i in allowed if opts[i]["route"].get("boss_id") == prefer_stage1_boss]
+            if preferred:
+                allowed = preferred
+        choices.append(int(allowed[0]))
+    return choices
+
+
 def stage_features(
     option_level: dict[str, Any],
     route_choices: list[int],

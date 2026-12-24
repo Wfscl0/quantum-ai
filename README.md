@@ -1,5 +1,7 @@
 # Quantum Protocol — CHECKMATE Simulator & C++ Search Solver
 
+[![CI](https://github.com/Wfscl0/quantum-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/Wfscl0/quantum-ai/actions/workflows/ci.yml)
+
 > An unofficial research reimplementation of the CHECKMATE battle system from
 > *Quantum Protocol*: a deterministic Python simulator, a C++17 search solver
 > exposed through Python/cffi, and the minimal data/tests needed to reproduce
@@ -42,8 +44,9 @@ docs/                     算法/文献说明、A4 候选池数据
 
 ## 快速开始
 
-环境：Python 3.11+、兼容 C++17 的 `g++`、OpenMP。当前验证环境是
-Windows 11 + Python 3.12.10 + MinGW g++ 14.2.0。
+环境：Python 3.11+、兼容 C++17 的 `g++`、OpenMP。本地验证环境是
+Windows 11 + Python 3.12.10 + MinGW g++ 14.2.0；仓库的 CI 工作流在
+Ubuntu 和 Windows 上运行测试。
 
 ```powershell
 cd Battle_Simulation
@@ -52,7 +55,7 @@ python -m pytest -q
 ```
 
 首次调用 C++ 接口会自动编译 `cpp_core/c_api.cpp` 到
-`cpp_core/build/checkmate_cpp.dll`（构建产物不进版本库）。
+`cpp_core/build/checkmate_cpp.{dll,so,dylib}`（按平台自动选择；构建产物不进版本库）。
 
 ```powershell
 # Python 模拟器 API 和 C++ 搜索 demo

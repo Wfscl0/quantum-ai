@@ -679,7 +679,7 @@ public:
                     int rd = deep ? nw_depth : 1;
                     int rb = deep ? nw_beam : 4;
                     double wv = eval_anonymous_next_wave_chance(root_clear_state[r_idx], ctx, used, ew, rd, rb,
-                                                                deep ? nw_threads : 1);
+                                                                deep ? nw_threads : 1, cfg.s1horizon_wave_limit);
                     int dt_clr = std::max<int>(0, static_cast<int>(root_clear_state[r_idx].turn_idx) -
                                                   static_cast<int>(root.turn_idx));
                     wv -= 12.0 * static_cast<double>(dt_clr);
@@ -721,6 +721,7 @@ public:
             });
             const int draw_roll_d = std::min(3, std::max(2, cfg.crisis_post_depth));
             const int draw_roll_b = 5;
+            const bool draw_use_ech = (cfg.draw_enemy_chance != 0) && use_ech;
             for (int di = 0; di < std::min(rdn, 6); ++di) {
                 int r_idx = root_draw_idxs[di];
                 const Action& d_act = root_acts[r_idx].act;
@@ -743,7 +744,8 @@ public:
                         if (step_action(w, ctx, d_act)) {
                             used++;
                             int sub_nodes = 0;
-                            double wv = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sub_nodes, ew, wave_stop, false);
+                            double wv = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sub_nodes, ew, wave_stop, draw_use_ech, cfg.s1horizon_wave_limit);
+                            if (cfg.draw_time_penalty != 0) wv -= time_penalty(w, 1);
                             used += sub_nodes;
                             scores[wn] = wv;
                             weights[wn] = prob;
@@ -768,7 +770,8 @@ public:
                         BattleState w = clone_and_scrub(root, step_seed + 1009ULL * r_idx + 7919ULL * k, 0);
                         if (step_action(w, ctx, d_act)) {
                             int sn = 1;
-                            scores[k] = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sn, ew, wave_stop, false);
+                            scores[k] = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sn, ew, wave_stop, draw_use_ech, cfg.s1horizon_wave_limit);
+                            if (cfg.draw_time_penalty != 0) scores[k] -= time_penalty(w, 1);
                             par_nodes += sn;
                         } else {
                             scores[k] = VAL_MIN;
@@ -807,7 +810,7 @@ public:
             for (int ci = 0; ci < top_c; ++ci) {
                 int r_idx = cands[ci];
                 const Action& act = root_acts[r_idx].act;
-                if (is_draw_action(root, act)) {
+                if (cfg.crisis_draw_verify == 0 && is_draw_action(root, act)) {
                     if (root_val[r_idx] > best_u) {
                         best_u = root_val[r_idx];
                         best_r = r_idx;
@@ -822,7 +825,7 @@ public:
                     int sn = 0;
                     if (step_action(w, ctx, act)) {
                         sn++;
-                        scores[k] = rollout_world_pareto(w, ctx, std::max(1, cfg.crisis_post_depth), 6, sn, ew, wave_stop, use_ech);
+                        scores[k] = rollout_world_pareto(w, ctx, std::max(1, cfg.crisis_post_depth), 6, sn, ew, wave_stop, use_ech, cfg.s1horizon_wave_limit);
                     } else {
                         scores[k] = VAL_MIN;
                     }

@@ -3,12 +3,14 @@
 Self-contained final runner for the route-value policy: route choices come from
 a route pkl (or an explicit choices JSON for controlled comparisons), future
 stages are placeholders, and the C++ action search sees only allowed state.
-The default route pkl is the frozen mean-outcome model in this directory.
+If no route pkl/choices JSON is provided, a zero-dependency deterministic
+rule baseline (first allowed option per stage) is used.
 """
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
+from functools import lru_cache
 import hashlib
 import json
 import pickle
@@ -34,11 +36,16 @@ from checkmate_sim.cpp_engine import (  # noqa: E402
 )
 from checkmate_sim.enemy_data import load_enemy_csv  # noqa: E402
 from checkmate_sim.env import CheckmateBattleEnv  # noqa: E402
-from route_features import route_choices_from_pack  # noqa: E402
+from route_features import route_choices_from_pack, route_choices_rule  # noqa: E402
 from wave_features import extract_wave_features  # noqa: E402
 from true_a4_utils import PLACEHOLDER_SEED, build_search_level, draw_seeds, stage_of_wave  # noqa: E402
 
 ENEMY_CSV = WORKSPACE / "enemy_data/quantum_protocol_enemy_cards_sim.csv"
+
+
+@lru_cache(maxsize=4)
+def _load_enemy_catalog(path: str):
+    return load_enemy_csv(path)
 
 
 def _sha256(path: Path) -> str:
@@ -82,17 +89,26 @@ def _selector_features(env, option_level, choices, selector):
 def _run_one(job: dict[str, Any]) -> dict[str, Any]:
     load_cpp_lib()
     seed = int(job["seed"])
-    catalog = load_enemy_csv(str(ENEMY_CSV))
+    catalog = _load_enemy_catalog(str(ENEMY_CSV))
     option_level = generate_a4_route_options(catalog, A4GenerationConfig(seed=seed))
     choices = job.get("route_choices")
     if choices is None:
-        pack = pickle.load(open(job["route_policy_pkl"], "rb"))
-        choices = route_choices_from_pack(
-            pack,
-            option_level,
-            banned_enemies=set(job.get("ban_enemies") or []),
-            prefer_stage1_boss=job.get("prefer_stage1_boss"),
-        )
+        policy_path = job.get("route_policy_pkl")
+        if policy_path:
+            with open(policy_path, "rb") as fh:
+                pack = pickle.load(fh)
+            choices = route_choices_from_pack(
+                pack,
+                option_level,
+                banned_enemies=set(job.get("ban_enemies") or []),
+                prefer_stage1_boss=job.get("prefer_stage1_boss"),
+            )
+        else:
+            choices = route_choices_rule(
+                option_level,
+                banned_enemies=set(job.get("ban_enemies") or []),
+                prefer_stage1_boss=job.get("prefer_stage1_boss"),
+            )
     level = materialize_a4_level(catalog, option_level, choices)
     placeholder_options = generate_a4_route_options(catalog, A4GenerationConfig(seed=PLACEHOLDER_SEED))
     placeholder = materialize_a4_level(catalog, placeholder_options, [0, 0, 0])
@@ -105,7 +121,8 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
     selected_config = "custom"
     selector_p = None
     if job.get("selector_pkl"):
-        selector = pickle.load(open(job["selector_pkl"], "rb"))
+        with open(job["selector_pkl"], "rb") as fh:
+            selector = pickle.load(fh)
         features = _selector_features(env, option_level, choices, selector)
         if hasattr(selector["model"], "predict_proba"):
             selector_p = float(selector["model"].predict_proba(features)[:, 1][0])
@@ -121,7 +138,8 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
     cvar_p = None
     cvar_on = None
     if job.get("cvar_selector_pkl"):
-        cvar_selector = pickle.load(open(job["cvar_selector_pkl"], "rb"))
+        with open(job["cvar_selector_pkl"], "rb") as fh:
+            cvar_selector = pickle.load(fh)
         if cvar_selector["features"] != "hand+chosen_boss+chosen_profile+w1_ids":
             raise ValueError("cvar selector must use hand+boss+profile+w1 features")
         features = _selector_features(env, option_level, choices, cvar_selector)
@@ -165,14 +183,16 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
         safe_draw_time_scale=float(job.get("safe_draw_time_scale", 0.0)),
         safe_draw_prune_attack=bool(job.get("safe_draw_prune_attack", True)),
         safe_draw_alert_margin=int(job.get("safe_draw_alert_margin", 1)),
-        dominance_prune=bool(job.get("dominance_prune", False)),
-        effective_threat_alert_threshold=int(job.get("effective_threat_alert_threshold", 7)),
-        dominance_shallow_window=int(job.get("dominance_shallow_window", 3)),
+        s1horizon_wave_limit=int(job.get("s1horizon_wave_limit", 0)),
+        crisis_draw_verify=bool(job.get("crisis_draw_verify", False)),
+        draw_enemy_chance=bool(job.get("draw_enemy_chance", False)),
+        draw_time_penalty=bool(job.get("draw_time_penalty", False)),
     )
     cfg = make_search_config(**common)
     wave_policy = None
     if job.get("wave_cvar_selector_pkl"):
-        wave_policy = pickle.load(open(job["wave_cvar_selector_pkl"], "rb"))
+        with open(job["wave_cvar_selector_pkl"], "rb") as fh:
+            wave_policy = pickle.load(fh)
     log_wave_features = bool(job.get("log_wave_features", False))
     wave_records = []
     wave_rows = []
@@ -272,7 +292,8 @@ def main() -> None:
     ap.add_argument("--suite-seed", type=int, default=None)
     ap.add_argument("--num-maps", type=int, default=50)
     ap.add_argument("--route-choices-json", type=Path, default=None)
-    ap.add_argument("--route-policy-pkl", type=Path, default=HERE / "route_mean_true.pkl")
+    ap.add_argument("--route-policy-pkl", type=Path, default=None,
+                    help="Route model pkl; omit for the zero-dependency rule fallback")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--omp-threads", type=int, default=4)
     ap.add_argument("--node-cap", type=int, default=280000)
@@ -295,9 +316,24 @@ def main() -> None:
     ap.add_argument("--safe-draw-time-scale", type=float, default=0.0)
     ap.add_argument("--safe-draw-prune-attack", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--safe-draw-alert-margin", type=int, default=1)
-    ap.add_argument("--dominance-prune", action=argparse.BooleanOptionalAction, default=False)
-    ap.add_argument("--effective-threat-alert-threshold", type=int, default=7)
-    ap.add_argument("--dominance-shallow-window", type=int, default=3)
+    ap.add_argument("--s1horizon-wave-limit", type=int, default=0,
+                    help="Enable true-horizon rollout before this wave index; 0 = auto by layout, negative = disabled")
+    ap.add_argument("--num-crisis-worlds", type=int, default=12)
+    ap.add_argument("--crisis-draw-verify", action=argparse.BooleanOptionalAction, default=False,
+                    help="Re-run draw actions through Crisis m-world CVaR (experimental)")
+    ap.add_argument("--draw-enemy-chance", action=argparse.BooleanOptionalAction, default=False,
+                    help="Exact root draw chance node uses use_enemy_chance (experimental)")
+    ap.add_argument("--draw-time-penalty", action=argparse.BooleanOptionalAction, default=True,
+                    help="Subtract time_penalty(w,1) from root draw samples (default on)")
+    # Deprecated aliases: removed experimental dominance knobs are still
+    # accepted so old REPRODUCTION.md commands do not fail with an argparse
+    # error.  They are ignored (the implementation was removed).
+    ap.add_argument("--dominance-prune", action=argparse.BooleanOptionalAction,
+                    default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--effective-threat-alert-threshold", type=int, default=None,
+                    help=argparse.SUPPRESS)
+    ap.add_argument("--dominance-shallow-window", type=int, default=None,
+                    help=argparse.SUPPRESS)
     ap.add_argument("--ban-enemy", action="append", default=[],
                     help="Enemy id excluded from route option pools; repeatable")
     ap.add_argument("--prefer-stage1-boss", type=str, default=None,
@@ -305,6 +341,21 @@ def main() -> None:
     ap.add_argument("--label", type=str, default="true_a4_eval")
     ap.add_argument("--output", type=Path, required=True)
     args = ap.parse_args()
+
+    deprecated_dominance = [
+        name for name, value in (
+            ("--dominance-prune", args.dominance_prune),
+            ("--effective-threat-alert-threshold", args.effective_threat_alert_threshold),
+            ("--dominance-shallow-window", args.dominance_shallow_window),
+        ) if value is not None
+    ]
+    if deprecated_dominance:
+        print(
+            "warning: deprecated removed dominance flag(s) accepted but ignored: "
+            + ", ".join(deprecated_dominance),
+            file=sys.stderr,
+            flush=True,
+        )
 
     if args.seeds:
         seeds = [int(x) for x in args.seeds.split(",") if x.strip()]
@@ -317,13 +368,34 @@ def main() -> None:
         data = json.loads(args.route_choices_json.read_text(encoding="utf-8"))
         for ep in data.get("episodes", []):
             override[int(ep["seed"])] = [int(x) for x in ep["route_choices"]]
+    elif args.route_policy_pkl is not None and not args.route_policy_pkl.exists():
+        raise SystemExit(
+            f"route policy pkl not found: {args.route_policy_pkl}. "
+            "Pass an existing --route-policy-pkl or --route-choices-json; "
+            "omit --route-policy-pkl to use the built-in rule fallback."
+        )
 
+    # Build/verify the native library once before spawning workers, otherwise
+    # every ProcessPool worker can race to compile the same output file.
+    load_cpp_lib()
+
+    route_policy_source = (
+        "route_choices_json"
+        if args.route_choices_json is not None
+        else ("route_policy_pkl" if args.route_policy_pkl is not None else "rule_first_allowed")
+    )
+    if route_policy_source == "rule_first_allowed":
+        print(
+            "no --route-policy-pkl/--route-choices-json provided; "
+            "using deterministic rule fallback (first allowed option per stage)",
+            flush=True,
+        )
     jobs = []
     for seed in seeds:
         jobs.append({
             "seed": seed,
             "route_choices": override.get(seed),
-            "route_policy_pkl": str(args.route_policy_pkl),
+            "route_policy_pkl": str(args.route_policy_pkl) if args.route_policy_pkl is not None else None,
             "omp_threads": args.omp_threads,
             "node_cap": args.node_cap,
             "layer_beam": args.layer_beam,
@@ -347,9 +419,11 @@ def main() -> None:
             "safe_draw_time_scale": float(args.safe_draw_time_scale),
             "safe_draw_prune_attack": bool(args.safe_draw_prune_attack),
             "safe_draw_alert_margin": int(args.safe_draw_alert_margin),
-            "dominance_prune": bool(args.dominance_prune),
-            "effective_threat_alert_threshold": int(args.effective_threat_alert_threshold),
-            "dominance_shallow_window": int(args.dominance_shallow_window),
+            "s1horizon_wave_limit": int(args.s1horizon_wave_limit),
+            "num_crisis_worlds": int(args.num_crisis_worlds),
+            "crisis_draw_verify": bool(args.crisis_draw_verify),
+            "draw_enemy_chance": bool(args.draw_enemy_chance),
+            "draw_time_penalty": bool(args.draw_time_penalty),
             "ban_enemies": list(args.ban_enemy),
             "prefer_stage1_boss": args.prefer_stage1_boss,
         })
@@ -363,12 +437,12 @@ def main() -> None:
     wins = sum(1 for r in results if r["result"] == "WIN")
     summary = {"episodes": len(results), "wins": wins, "win_rate": round(wins / max(1, len(results)), 4)}
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    route_meta = None
-    if args.route_choices_json is None and args.route_policy_pkl.exists():
-        route_meta = {
+    route_meta: dict[str, Any] = {"source": route_policy_source}
+    if args.route_policy_pkl is not None and args.route_policy_pkl.exists():
+        route_meta.update({
             "route_policy_pkl": str(args.route_policy_pkl),
             "route_policy_sha256": _sha256(args.route_policy_pkl),
-        }
+        })
     args.output.write_text(json.dumps({
         "label": args.label,
         "suite_seed": args.suite_seed,
@@ -399,6 +473,20 @@ def main() -> None:
             "node_cap": args.node_cap, "layer_beam": args.layer_beam,
             "chance_tree": args.chance_tree, "future_chance_depth": args.future_chance_depth,
             "always_cvar": bool(args.always_cvar),
+            "num_crisis_worlds": args.num_crisis_worlds,
+            "crisis_post_depth": 3,
+            "safe_draw_dominance": bool(args.safe_draw_dominance),
+            "safe_draw_min_cd": int(args.safe_draw_min_cd),
+            "safe_draw_max_enemy_atk": int(args.safe_draw_max_enemy_atk),
+            "safe_draw_time_scale": float(args.safe_draw_time_scale),
+            "safe_draw_prune_attack": bool(args.safe_draw_prune_attack),
+            "safe_draw_alert_margin": int(args.safe_draw_alert_margin),
+            "s1horizon_wave_limit": int(args.s1horizon_wave_limit),
+            "crisis_draw_verify": bool(args.crisis_draw_verify),
+            "draw_enemy_chance": bool(args.draw_enemy_chance),
+            "draw_time_penalty": bool(args.draw_time_penalty),
+            "use_tree_search": False,
+            "next_wave_positions": bool(args.next_wave_positions),
             "weights_json": str(args.weights_json) if args.weights_json else None,
         },
         "summary": summary,

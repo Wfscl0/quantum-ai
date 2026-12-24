@@ -203,7 +203,10 @@ struct VisitedTable {
             int lg = log2_bits < 16 ? 16 : (log2_bits > 30 ? 30 : log2_bits);
             uint64_t nbits = 1ULL << lg;
             bit_mask = nbits - 1;
-            bits.assign(static_cast<size_t>(nbits >> 6), 0ULL);
+            const size_t words = static_cast<size_t>(nbits >> 6);
+            if (bits.size() != words) bits.resize(words);
+            std::fill(bits.begin(), bits.end(), 0ULL);
+            exact.clear();
         } else {
             exact.clear();
             exact.reserve(static_cast<size_t>(std::min(std::max(reserve_n, 256), 131072)));
@@ -521,20 +524,6 @@ static inline double public_value(const BattleState& st, const EvalWeights& w = 
     return std::max(NONTERM_VAL_MIN, std::min(NONTERM_VAL_MAX, score));
 }
 
-// Non-threat value helper: EvalWeights minus instantaneous Alert features (5, 6, 8, 9),
-// preserving feature 7 (alert_penalties_taken) so taking an alert penalty is never rewarded.
-static inline double non_threat_value(const BattleState& st, const EvalWeights& w) {
-    if (st.terminal) return (st.result == 1) ? VAL_MAX : VAL_MIN;
-    double phi[NUM_EVAL_FEATURES];
-    extract_public_features(st, phi);
-    double score = w.value_bias;
-    for (int i = 0; i < NUM_EVAL_FEATURES; ++i) {
-        if (i == 5 || i == 6 || i == 8 || i == 9) continue;
-        score += phi[i] * w.feat[i];
-    }
-    return std::max(NONTERM_VAL_MIN, std::min(NONTERM_VAL_MAX, score));
-}
-
 static inline bool is_safe_passive_cache_or_nav(uint16_t k) {
     return k == EK_CRYPT_CACHE || k == EK_NAVIGATION || k == EK_CORRUPTED_BIT;
 }
@@ -557,19 +546,6 @@ static inline int wave_clears_alert_on_entry(const ScenarioContext& ctx, int wi)
     if (all_nav) return 1;
     if (all_bit) return 2;
     return 0;
-}
-
-static inline bool wave_is_special_no_next(const ScenarioContext& ctx, int wi) {
-    if (wi < 0 || wi >= ctx.wave_count) return false;
-    const WaveSpec& ws = ctx.waves[wi];
-    if (ws.spawn_count <= 0) return false;
-    for (int si = 0; si < ws.spawn_count; ++si) {
-        const uint16_t tid = ws.spawns[si].template_id;
-        if (tid >= ctx.template_count) return false;
-        const uint16_t k = ctx.templates[tid].kind;
-        if (k != EK_NAVIGATION && k != EK_CORRUPTED_BIT && k != EK_CRYPT_CACHE) return false;
-    }
-    return true;
 }
 
 static inline bool is_crisis_state(const BattleState& st) {
@@ -1071,15 +1047,14 @@ struct SearchConfig {
     double safe_draw_time_scale;
     uint8_t safe_draw_prune_attack;
     int safe_draw_alert_margin;
-    // Future-state dominance: if the operation to a wave-clear state T makes
-    // non-threat (original weights minus Alert features) >= current, and the
-    // next route-selector clears Alert, the operation is strictly dominant.
-    uint8_t dominance_prune;
-    // Effective-threat protection in the cross-layer Pareto table is disabled
-    // above this Alert value (default 7; tunable for later sweeps).
-    int effective_threat_alert_threshold;
-    // Do not settle/commit dominance until this many BFS layers have elapsed.
-    int dominance_shallow_window;
+    // s1horizon: enable true-horizon rollout only before this wave index.
+    // 0 = auto by layout (25-wave -> 10, 21-wave -> 8); <0 = disabled.
+    int s1horizon_wave_limit;
+    // Crisis draw A/B switches.  Defaults: time penalty on, MC/exact off,
+    // matching the 47/50 split result; enable individually for experiments.
+    uint8_t crisis_draw_verify;          // 1 = re-run draw actions through m-world Crisis CVaR
+    uint8_t draw_enemy_chance;            // 1 = exact draw chance node uses use_enemy_chance
+    uint8_t draw_time_penalty;            // 1 = subtract time_penalty(w,1) from draw samples
 };
 
 struct SearchOutcome {
@@ -1114,16 +1089,6 @@ static inline void tree_sleep_push(TreeSleepSet& s, uint32_t k) {
     s.keys[s.n++] = k;
 }
 
-struct SearchTreeNode {
-    Action action;
-    int parent;
-    int root_idx;
-    int depth;
-    uint64_t hk;
-    uint64_t sleep_set;
-    double val;
-};
-
 struct FrontierNode {
     BattleState st;
     int root_idx;
@@ -1133,9 +1098,43 @@ struct FrontierNode {
     ParetoVec pvec;
     uint64_t enemy_hash;
     double val;
-    int tree_id;
     TreeSleepSet sleep;
 };
+
+struct PendingNode {
+    FrontierNode fn;
+    uint64_t hk;
+};
+
+struct ClearCand {
+    int root_idx;
+    double raw_v;
+    BattleState clean;
+};
+
+struct BfsThreadBuf {
+    std::vector<PendingNode> nodes;
+    std::vector<ClearCand> clears;
+    double r_clear_raw[MAX_LEGAL_ACTIONS];
+    uint8_t r_has_clear[MAX_LEGAL_ACTIONS];
+    int r_dead[MAX_LEGAL_ACTIONS];
+    int r_total[MAX_LEGAL_ACTIONS];
+    int expanded;
+    int win_root_idx;
+    int win_fi;
+};
+
+// Reused per-thread workspace for search_best_action (avoids reallocating the
+// bitstate array and OpenMP thread buffers on every decision).
+struct SearchWorkspace {
+    VisitedTable visited;
+    std::vector<BfsThreadBuf> tbufs;
+};
+
+static inline SearchWorkspace& search_workspace() {
+    static thread_local SearchWorkspace ws;
+    return ws;
+}
 
 static inline int pareto_prune_vec(std::vector<FrontierNode>& nodes, bool bucket_by_enemy,
                                    bool ignore_safe_alert = false) {
@@ -1237,22 +1236,34 @@ static inline int high_risk_priority(uint16_t kind) {
     }
 }
 
+static inline int resolve_s1horizon_wave_limit(const ScenarioContext& ctx, int configured) {
+    if (configured < 0) return 0;  // negative = explicitly disabled
+    if (configured > 0) return configured;
+    // 25-wave native A4: Stage 1 is [0, 9]; legacy 21-wave: Stage 1 is [0, 7].
+    return (ctx.wave_count == 21) ? 8 : 10;
+}
+
 // Forward declaration for cross-wave anonymous enemy-archetype chance node
 static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clean, const ScenarioContext& ctx,
                                               int& nodes_acc, const EvalWeights& ew,
-                                              int rollout_depth = 1, int rollout_beam = 4, int num_threads = 1);
+                                              int rollout_depth = 1, int rollout_beam = 4,
+                                              int num_threads = 1, int horizon_wave_limit = 0);
 
 // Fast bounded deterministic continuation value inside one determinized world
 static double rollout_world_pareto(const BattleState& root, const ScenarioContext& ctx,
                                    int depth, int beam, int& nodes_acc,
                                    const EvalWeights& ew,
-                                   int root_wave_idx = -1, bool use_enemy_chance = false) {
+                                   int root_wave_idx = -1, bool use_enemy_chance = false,
+                                   int horizon_wave_limit = 0) {
     if (root.terminal || depth <= 0) return public_value(root, ew);
     if (root_wave_idx >= 0 && root.wave_idx > root_wave_idx) {
         BattleState clean = root;
         std::memset(clean.enemy, 0, sizeof(clean.enemy));
-        return use_enemy_chance ? eval_anonymous_next_wave_chance(clean, ctx, nodes_acc, ew) : public_value(clean, ew);
+        return use_enemy_chance
+            ? eval_anonymous_next_wave_chance(clean, ctx, nodes_acc, ew, 1, 4, 1, horizon_wave_limit)
+            : public_value(clean, ew);
     }
+    const int horizon_limit = resolve_s1horizon_wave_limit(ctx, horizon_wave_limit);
     std::vector<FrontierNode> frontier;
     frontier.reserve(beam);
     FrontierNode fn{};
@@ -1263,7 +1274,7 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
     fn.val = public_value(root, ew);
     frontier.push_back(fn);
 
-    const bool use_horizon = (root.wave_idx < 10);
+    const bool use_horizon = (root.wave_idx < horizon_limit);
     double best_v = fn.val;
     bool has_clear = false;
     double best_clear = VAL_MIN;
@@ -1298,7 +1309,9 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
                     // Wave cleared: score purely from public post-wave player state (erase next-wave enemy board!)
                     BattleState clean = ch;
                     std::memset(clean.enemy, 0, sizeof(clean.enemy));
-                    double wv = use_enemy_chance ? eval_anonymous_next_wave_chance(clean, ctx, nodes_acc, ew) : public_value(clean, ew);
+                    double wv = use_enemy_chance
+                        ? eval_anonymous_next_wave_chance(clean, ctx, nodes_acc, ew, 1, 4, 1, horizon_limit)
+                        : public_value(clean, ew);
                     if (use_horizon) {
                         if (!has_clear || wv > best_clear) { best_clear = wv; has_clear = true; }
                     } else if (wv > best_v) {
@@ -1360,7 +1373,8 @@ static double rollout_world_pareto(const BattleState& root, const ScenarioContex
 // Scales rollout depth dynamically with spare compute and runs OpenMP-parallel when rollout_depth >= 2!
 static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clean, const ScenarioContext& ctx,
                                               int& nodes_acc, const EvalWeights& ew,
-                                              int rollout_depth, int rollout_beam, int num_threads) {
+                                              int rollout_depth, int rollout_beam, int num_threads,
+                                              int horizon_wave_limit) {
     int next_w = static_cast<int>(post_clear_clean.wave_idx);
     // Boss waves: legacy 21-wave layout W8/W15/W21 (idx 7/14/20) and native
     // 25-wave layout (section0 + 3 Navigation selectors + 3 stages):
@@ -1457,7 +1471,7 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
             // The route-selector Navigation card is not the end of the
             // future: continue into the (hidden-route, placeholder) stage so
             // section0 can value hand/card draw before the stage.
-            scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, -1, false);
+            scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, -1, false, horizon_wave_limit);
             weights[i] = 1.0 / static_cast<double>(bm);
             par_nodes += sn;
         }
@@ -1489,7 +1503,7 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
             w.wave_idx = static_cast<int16_t>(next_w);
             start_wave(w, ctx, next_w);
             int sn = 0;
-            scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, public_boss_w, false);
+            scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, public_boss_w, false, horizon_wave_limit);
             weights[i] = 1.0 / static_cast<double>(bm);
             par_nodes += sn;
         }
@@ -1520,7 +1534,7 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
                     }
                 }
                 int sn = 0;
-                scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, next_w, false);
+                scores[i] = rollout_world_pareto(w, ctx, bd, std::max(6, r_beam), sn, ew, next_w, false, horizon_wave_limit);
                 weights[i] = 1.0 / static_cast<double>(bm);
                 par_nodes += sn;
             }
@@ -1548,7 +1562,7 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
             BattleState w = clone_and_scrub(post_clear_clean, base_h ^ (0x517cc1b727220a95ULL + 1009ULL * static_cast<uint64_t>(i)), 0);
             spawn_anon(w, bosses[bi], 0, 2, 4, 24, 3, true);
             int sn = 0;
-            scores[i] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false);
+            scores[i] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false, horizon_wave_limit);
             weights[i] = 0.5 / static_cast<double>(hbm);
             par_nodes += sn;
         }
@@ -1603,20 +1617,14 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
                 if (n <= 0) return uint16_t(0);
                 return ctx.future_pool_kinds[tier][next_u64(type_rng) % static_cast<uint64_t>(n)];
             };
-            // Worlds 0..2: random route-pool draws, full public next-wave positions.
+            // Pre-draw the sequential route-pool rolls once, preserving the
+            // exact prior RNG sequence; the expensive rollouts below run in
+            // parallel across all six worlds.
+            uint16_t route_kinds[3][MAX_SPAWNS_PER_WAVE] = {};
             for (int a = 0; a < 3; ++a) {
-                uint64_t ws = 0xD1B54A32D192ED03ULL ^ (0x9E3779B97F4A7C15ULL * static_cast<uint64_t>(a + 1));
-                BattleState w = clone_and_scrub(post_clear_clean, ws, 0);
                 for (int si = 0; si < spawn_n; ++si) {
-                    const SpawnSpec& sp = ctx.waves[next_w].spawns[si];
-                    if (sp.row < 0 || sp.row >= BOARD_ROWS || sp.col < 0 || sp.col >= BOARD_COLS) continue;
-                    uint16_t kind = sample_route_kind();
-                    if (kind == 0) continue;
-                    spawn_anon(w, kind, sp.row, sp.col, 2, 3, 2, false);
+                    route_kinds[a][si] = sample_route_kind();
                 }
-                int sn = 0;
-                scores[a] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false);
-                par_nodes += sn;
             }
             // Worlds 3..5: high-risk tail rebuilt from the CURRENT stage's
             // selected route-option pools only (A4-valid).  Unique pool kinds
@@ -1642,18 +1650,30 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
                 }
                 hr_kinds[j + 1] = key;
             }
-            for (int a = 0; a < 3; ++a) {
-                uint64_t ws = 0xD1B54A32D192ED03ULL ^ (0x9E3779B97F4A7C15ULL * static_cast<uint64_t>(a + 4));
+            #pragma omp parallel for num_threads(std::min(6, std::max(1, num_threads))) reduction(+:par_nodes) if(num_threads > 1 && r_depth >= 2)
+            for (int a = 0; a < 6; ++a) {
+                uint64_t ws = 0xD1B54A32D192ED03ULL ^ (0x9E3779B97F4A7C15ULL * static_cast<uint64_t>(a + 1));
                 BattleState w = clone_and_scrub(post_clear_clean, ws, 0);
-                const int want = 2 + a;
-                const int take = std::min(spawn_n, std::min(want, hr_n));
-                for (int i = 0; i < take; ++i) {
-                    const SpawnSpec& sp = ctx.waves[next_w].spawns[i];
-                    if (sp.row < 0 || sp.row >= BOARD_ROWS || sp.col < 0 || sp.col >= BOARD_COLS) continue;
-                    spawn_anon(w, hr_kinds[i], sp.row, sp.col, 2, 3, 2, false);
+                if (a < 3) {
+                    for (int si = 0; si < spawn_n; ++si) {
+                        const SpawnSpec& sp = ctx.waves[next_w].spawns[si];
+                        if (sp.row < 0 || sp.row >= BOARD_ROWS || sp.col < 0 || sp.col >= BOARD_COLS) continue;
+                        uint16_t kind = route_kinds[a][si];
+                        if (kind == 0) continue;
+                        spawn_anon(w, kind, sp.row, sp.col, 2, 3, 2, false);
+                    }
+                } else {
+                    const int ha = a - 3;
+                    const int want = 2 + ha;
+                    const int take = std::min(spawn_n, std::min(want, hr_n));
+                    for (int i = 0; i < take; ++i) {
+                        const SpawnSpec& sp = ctx.waves[next_w].spawns[i];
+                        if (sp.row < 0 || sp.row >= BOARD_ROWS || sp.col < 0 || sp.col >= BOARD_COLS) continue;
+                        spawn_anon(w, hr_kinds[i], sp.row, sp.col, 2, 3, 2, false);
+                    }
                 }
                 int sn = 0;
-                scores[a + 3] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false);
+                scores[a] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false, horizon_wave_limit);
                 par_nodes += sn;
             }
             nodes_acc += par_nodes;
@@ -1758,7 +1778,7 @@ static double eval_anonymous_next_wave_chance(const BattleState& post_clear_clea
             }
         }
         int sn = 0;
-        scores[a] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false);
+        scores[a] = rollout_world_pareto(w, ctx, r_depth, r_beam, sn, ew, -1, false, horizon_wave_limit);
         par_nodes += sn;
     }
     nodes_acc += par_nodes;
@@ -1879,25 +1899,11 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
 
     std::vector<FrontierNode> frontier;
     frontier.reserve(128);
-    VisitedTable visited;
+    SearchWorkspace& workspace = search_workspace();
+    VisitedTable& visited = workspace.visited;
     visited.init(cfg.use_bitstate_hash != 0, cfg.bitstate_bits_log, cfg.node_cap * 2);
     const uint64_t root_hk = cfg.use_symmetry ? public_canonical_hash(root, true) : 0;
     if (cfg.use_symmetry) visited.insert(root_hk);
-    // Explicit search tree.  Nodes are kept compact (no BattleState copy); the
-    // frontier owns the state of nodes that can still be expanded.  Parent links
-    // let later POR/nogood/backjump logic walk a failure path without resimulating.
-    std::vector<SearchTreeNode> tree;
-    tree.reserve(static_cast<size_t>(std::min(cfg.node_cap + 64, 262144)));
-    SearchTreeNode root_node{};
-    root_node.action = Action{ACT_NONE, 0, 0, 0};
-    root_node.parent = -1;
-    root_node.root_idx = -1;
-    root_node.depth = 0;
-    root_node.hk = root_hk;
-    root_node.sleep_set = 0;
-    root_node.val = public_value(root, ew);
-    tree.push_back(root_node);
-
     int root_draw_idxs[8];
     int rdn = 0;
     double root_best[MAX_LEGAL_ACTIONS];
@@ -2006,16 +2012,6 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 }
             }
         }
-        SearchTreeNode tn{};
-        tn.action = root_acts[i].act;
-        tn.parent = 0;
-        tn.root_idx = i;
-        tn.depth = 1;
-        tn.hk = hk;
-        tn.sleep_set = 0;
-        tn.val = fn.val;
-        fn.tree_id = static_cast<int>(tree.size());
-        tree.push_back(tn);
         frontier.push_back(fn);
     }
 
@@ -2023,31 +2019,11 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
     const int depth_limit = (cfg.max_depth <= 0) ? 1000000 : cfg.max_depth;
     const int bfs_threads = std::max(1, std::min(cfg.num_threads, 16));
 
-    struct PendingNode {
-        FrontierNode fn;
-        uint64_t hk;
-        SearchTreeNode meta;
-    };
-    struct ClearCand {
-        int root_idx;
-        double raw_v;
-        BattleState clean;
-    };
-    struct BfsThreadBuf {
-        std::vector<PendingNode> nodes;
-        std::vector<ClearCand> clears;
-        double r_clear_raw[MAX_LEGAL_ACTIONS];
-        uint8_t r_has_clear[MAX_LEGAL_ACTIONS];
-        int r_dead[MAX_LEGAL_ACTIONS];
-        int r_total[MAX_LEGAL_ACTIONS];
-        int expanded;
-        int win_root_idx;
-        int win_fi;
-    };
-    std::vector<BfsThreadBuf> tbufs(static_cast<size_t>(bfs_threads));
+    std::vector<BfsThreadBuf>& tbufs = workspace.tbufs;
+    tbufs.resize(static_cast<size_t>(bfs_threads));
     for (auto& tb : tbufs) {
-        tb.nodes.reserve(256);
-        tb.clears.reserve(16);
+        if (tb.nodes.capacity() < 256) tb.nodes.reserve(256);
+        if (tb.clears.capacity() < 16) tb.clears.reserve(16);
     }
 
     // Layers 2..depth_limit (0 = unlimited depth, bounded by bfs_node_cap / wave-clear / terminal)
@@ -2125,16 +2101,6 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                             if (all_keys[ki] > ak) tree_sleep_push(fn.sleep, all_keys[ki]);
                         }
                     }
-                    SearchTreeNode tn{};
-                    tn.action = acts[i].act;
-                    tn.parent = cur.tree_id;
-                    tn.root_idx = cur.root_idx;
-                    tn.depth = d;
-                    tn.hk = hk;
-                    tn.sleep_set = 0;
-                    tn.val = fn.val;
-                    fn.tree_id = static_cast<int>(tree.size());
-                    tree.push_back(tn);
                     nxt.push_back(fn);
                 }
             }
@@ -2157,14 +2123,21 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 }
             }
 
-            #pragma omp parallel num_threads(use_thr)
+            // Capture the caller-owned workspace as raw pointers BEFORE the
+            // OpenMP fork.  OpenMP worker threads must never re-enter
+            // search_workspace(): their thread_local SearchWorkspace would be
+            // a different, empty instance.  No tbufs resize happens inside
+            // this region, so these pointers stay valid.
+            BfsThreadBuf* const tbufs_ptr = tbufs.data();
+            const VisitedTable* const visited_ptr = &visited;
+            #pragma omp parallel num_threads(use_thr) shared(tbufs_ptr, visited_ptr)
             {
                 #ifdef _OPENMP
                 const int tid = omp_get_thread_num();
                 #else
                 const int tid = 0;
                 #endif
-                auto& tb = tbufs[static_cast<size_t>(tid)];
+                auto& tb = tbufs_ptr[static_cast<size_t>(tid)];
                 const int fi_lo = (tid * n_front) / use_thr;
                 const int fi_hi = ((tid + 1) * n_front) / use_thr;
 
@@ -2213,7 +2186,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                         uint64_t hk = 0;
                         if (cfg.use_symmetry) {
                             hk = public_canonical_hash(ch, true);
-                            if (visited.contains(hk)) continue;
+                            if (visited_ptr->contains(hk)) continue;
                         }
                         FrontierNode fn{};
                         fn.st = ch;
@@ -2228,15 +2201,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                                 if (all_keys[ki] > ak) tree_sleep_push(fn.sleep, all_keys[ki]);
                             }
                         }
-                        SearchTreeNode tn{};
-                        tn.action = acts[i].act;
-                        tn.parent = cur.tree_id;
-                        tn.root_idx = cur.root_idx;
-                        tn.depth = d;
-                        tn.hk = hk;
-                        tn.sleep_set = 0;
-                        tn.val = fn.val;
-                        tb.nodes.push_back({fn, hk, tn});
+                        tb.nodes.push_back({fn, hk});
                     }
                 }
             }
@@ -2276,10 +2241,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
             for (int t = 0; t < use_thr; ++t) {
                 for (const auto& pn : tbufs[static_cast<size_t>(t)].nodes) {
                     if (cfg.use_symmetry && !visited.insert(pn.hk)) continue;
-                    FrontierNode fn = pn.fn;
-                    fn.tree_id = static_cast<int>(tree.size());
-                    tree.push_back(pn.meta);
-                    nxt.push_back(fn);
+                    nxt.push_back(pn.fn);
                 }
             }
         }
@@ -2325,7 +2287,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 bool deep = (ci < max_deep) && (out.nodes_expanded < cfg.node_cap);
                 int rd = deep ? nw_depth : 1;
                 int rb = deep ? nw_beam : 4;
-                double wv = eval_anonymous_next_wave_chance(root_best_clear[r_idx], ctx, out.nodes_expanded, ew, rd, rb, deep ? bfs_threads : 1);
+                double wv = eval_anonymous_next_wave_chance(root_best_clear[r_idx], ctx, out.nodes_expanded, ew, rd, rb, deep ? bfs_threads : 1, cfg.s1horizon_wave_limit);
                 // Restore the normal wave-clear turn suppression; exempt only
                 // the extra turns inside the safe draw-dominance window.
                 int dt_clr = std::max<int>(0, static_cast<int>(root_best_clear[r_idx].turn_idx) - static_cast<int>(root.turn_idx));
@@ -2383,6 +2345,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
 
         const int draw_roll_d = std::min(3, std::max(2, cfg.crisis_post_depth));
         const int draw_roll_b = 5;
+        const bool draw_use_ech = (cfg.draw_enemy_chance != 0) && use_ech;
         for (int di = 0; di < std::min(rdn, 6); ++di) {
             int r_idx = root_draw_idxs[di];
             const Action& d_act = root_acts[r_idx].act;
@@ -2403,7 +2366,8 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                     if (step_action(w, ctx, d_act)) {
                         out.nodes_expanded++;
                         int sub_nodes = 0;
-                        double wv = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sub_nodes, ew, wave_stop, false);
+                        double wv = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sub_nodes, ew, wave_stop, draw_use_ech, cfg.s1horizon_wave_limit);
+                        if (cfg.draw_time_penalty != 0) wv -= time_penalty(w, 1);
                         out.nodes_expanded += sub_nodes;
                         scores[wn] = wv;
                         weights[wn] = prob;
@@ -2433,7 +2397,8 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                     BattleState w = clone_and_scrub(root, step_seed + 1009ULL * r_idx + 7919ULL * k, 0);
                     if (step_action(w, ctx, d_act)) {
                         int sn = 1;
-                        scores[k] = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sn, ew, wave_stop, false);
+                        scores[k] = rollout_world_pareto(w, ctx, draw_roll_d, draw_roll_b, sn, ew, wave_stop, draw_use_ech, cfg.s1horizon_wave_limit);
+                        if (cfg.draw_time_penalty != 0) scores[k] -= time_penalty(w, 1);
                         par_nodes += sn;
                     } else {
                         scores[k] = VAL_MIN;
@@ -2478,9 +2443,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
         for (int ci = 0; ci < top_c; ++ci) {
             int r_idx = cands[ci];
             const Action& act = root_acts[r_idx].act;
-            // Restore the normal draw suppression; the safe-draw dominance
-            // window above already bypasses it where drawing is strictly better.
-            if (is_draw_action(root, act)) {
+            if (cfg.crisis_draw_verify == 0 && is_draw_action(root, act)) {
                 if (root_best[r_idx] > best_u) { best_u = root_best[r_idx]; best_r = r_idx; }
                 continue;
             }
@@ -2492,7 +2455,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
                 int sn = 0;
                 if (step_action(w, ctx, act)) {
                     sn++;
-                    scores[k] = rollout_world_pareto(w, ctx, std::max(1, cfg.crisis_post_depth), 6, sn, ew, wave_stop, use_ech);
+                    scores[k] = rollout_world_pareto(w, ctx, std::max(1, cfg.crisis_post_depth), 6, sn, ew, wave_stop, use_ech, cfg.s1horizon_wave_limit);
                 } else {
                     scores[k] = VAL_MIN;
                 }
@@ -2503,6 +2466,7 @@ static SearchOutcome search_best_action(const BattleState& root, const ScenarioC
             double ra_u = aggregate_risk_averse_cpp(scores, weights, m, ew.cvar_alpha, ew.cvar_weight, ew.cvar_std_weight);
             double c_blend = ew.crisis_cvar_blend;
             double comb = (1.0 - c_blend) * root_best[r_idx] + c_blend * ra_u;
+            root_best[r_idx] = comb;  // keep root_scores consistent with the verified score
             if (comb > best_u) { best_u = comb; best_r = r_idx; }
         }
         out.best_action = root_acts[best_r].act;

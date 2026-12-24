@@ -542,7 +542,6 @@ def test_cpp_safe_draw_dominance_allows_chip_and_develops_on_section0():
         safe_draw_max_enemy_atk=0,
         safe_draw_time_scale=0.0,
         safe_draw_prune_attack=True,
-        dominance_prune=True,  # even if legacy flag is passed, must not short-circuit
     )
     act_chip, info_chip = search_best_action_cpp(env, bundle, cfg, step_seed=777)
     # Non-lethal chip attack against 3-HP BitCache remains legal in root_actions

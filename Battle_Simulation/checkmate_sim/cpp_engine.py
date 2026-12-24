@@ -1,8 +1,8 @@
 """Python cffi bridge for the native C++17 Checkmate simulator & POR/Pareto/CVaR search engine.
 
 Auto-compiles ``Battle_Simulation/cpp_core/c_api.cpp`` into
-``Battle_Simulation/cpp_core/build/checkmate_cpp.dll`` (ignored by git) using g++ -O3 -fopenmp,
-verifies exact struct ABI sizes, and provides:
+``Battle_Simulation/cpp_core/build/checkmate_cpp.{dll,so,dylib}`` (ignored by git)
+using g++ -O3 -fopenmp, verifies exact struct ABI sizes, and provides:
   - Zero-leakage C++ deep search (POR + Symmetry + Unreachability + Same-Layer Pareto + Star1 + OpenMP CVaR)
   - Direct Python CheckmateBattleEnv <-> C++ BattleState synchronization
   - Full-episode native C++ runner for ultra-fast d=4..12 benchmarking
@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,8 +26,14 @@ from .models import BattleConfig, BattleState as PyBattleState
 
 CPP_CORE_DIR = Path(__file__).resolve().parents[1] / "cpp_core"
 CPP_BUILD_DIR = CPP_CORE_DIR / "build"
+if sys.platform == "win32":
+    CPP_LIB_SUFFIX = ".dll"
+elif sys.platform == "darwin":
+    CPP_LIB_SUFFIX = ".dylib"
+else:
+    CPP_LIB_SUFFIX = ".so"
 CPP_DLL_PATH = Path(
-    os.environ.get("QP_CPP_DLL", str(CPP_BUILD_DIR / "checkmate_cpp.dll"))
+    os.environ.get("QP_CPP_DLL", str(CPP_BUILD_DIR / f"checkmate_cpp{CPP_LIB_SUFFIX}"))
 )
 
 # Must stay in lockstep with cpp_core/sim_types.hpp
@@ -383,9 +390,10 @@ typedef struct {
     double safe_draw_time_scale;
     uint8_t safe_draw_prune_attack;
     int safe_draw_alert_margin;
-    uint8_t dominance_prune;
-    int effective_threat_alert_threshold;
-    int dominance_shallow_window;
+    int s1horizon_wave_limit;
+    uint8_t crisis_draw_verify;
+    uint8_t draw_enemy_chance;
+    uint8_t draw_time_penalty;
 } SearchConfig;
 
 typedef struct {
@@ -462,7 +470,12 @@ def _find_gpp() -> str | None:
 
 
 def ensure_cpp_dll(force_rebuild: bool = False) -> Path:
-    """Compile checkmate_cpp.dll if missing or older than C++ sources."""
+    """Compile the native library if missing or older than C++ sources.
+
+    The output path is platform-specific (.dll/.so/.dylib).  Compilation goes
+    to a PID-scoped temporary file and is atomically renamed into place so
+    concurrent evaluators never observe a partially-written library.
+    """
     sources = [
         CPP_CORE_DIR / "sim_types.hpp",
         CPP_CORE_DIR / "sim_engine.hpp",
@@ -476,28 +489,24 @@ def ensure_cpp_dll(force_rebuild: bool = False) -> Path:
 
     gpp = _find_gpp()
     if gpp is None:
-        raise RuntimeError("g++ not found; cannot build checkmate_cpp.dll")
+        raise RuntimeError(f"g++ not found; cannot build {CPP_DLL_PATH.name}")
     CPP_BUILD_DIR.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        gpp,
-        "-O3",
-        "-march=native",
-        "-fopenmp",
-        "-shared",
-        "-std=c++17",
-        "-Wall",
-        "-Wextra",
-        "-static-libgcc",
-        "-static-libstdc++",
-        "-Wl,-Bstatic",
-        "-lgomp",
-        "-lpthread",
-        "-Wl,-Bdynamic",
-        str(CPP_CORE_DIR / "c_api.cpp"),
-        "-o",
-        str(CPP_DLL_PATH),
-    ]
-    subprocess.run(cmd, check=True)
+    cmd = [gpp, "-O3", "-march=native", "-fopenmp", "-shared", "-std=c++17", "-Wall", "-Wextra"]
+    if sys.platform == "win32":
+        # Keep the previous MinGW static runtime/OpenMP link flags.
+        cmd += ["-static-libgcc", "-static-libstdc++", "-Wl,-Bstatic", "-lgomp", "-lpthread", "-Wl,-Bdynamic"]
+    else:
+        cmd += ["-fPIC"]
+    tmp = CPP_DLL_PATH.with_name(
+        f"{CPP_DLL_PATH.stem}.{os.getpid()}.tmp{CPP_DLL_PATH.suffix}"
+    )
+    cmd += [str(CPP_CORE_DIR / "c_api.cpp"), "-o", str(tmp)]
+    try:
+        subprocess.run(cmd, check=True)
+        os.replace(tmp, CPP_DLL_PATH)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
     return CPP_DLL_PATH
 
 
@@ -947,9 +956,10 @@ def make_search_config(
     safe_draw_time_scale: float = 0.0,
     safe_draw_prune_attack: bool = True,
     safe_draw_alert_margin: int = 1,
-    dominance_prune: bool = False,
-    effective_threat_alert_threshold: int = 7,
-    dominance_shallow_window: int = 3,
+    s1horizon_wave_limit: int = 0,
+    crisis_draw_verify: bool = False,
+    draw_enemy_chance: bool = False,
+    draw_time_penalty: bool = True,
     weights: dict[str, float] | None = None,
 ) -> Any:
     cfg = _FFI.new("SearchConfig *")
@@ -985,9 +995,10 @@ def make_search_config(
     cfg.safe_draw_time_scale = float(safe_draw_time_scale)
     cfg.safe_draw_prune_attack = 1 if safe_draw_prune_attack else 0
     cfg.safe_draw_alert_margin = int(safe_draw_alert_margin)
-    cfg.dominance_prune = 1 if dominance_prune else 0
-    cfg.effective_threat_alert_threshold = int(effective_threat_alert_threshold)
-    cfg.dominance_shallow_window = int(dominance_shallow_window)
+    cfg.s1horizon_wave_limit = int(s1horizon_wave_limit)
+    cfg.crisis_draw_verify = 1 if crisis_draw_verify else 0
+    cfg.draw_enemy_chance = 1 if draw_enemy_chance else 0
+    cfg.draw_time_penalty = 1 if draw_time_penalty else 0
     if weights is not None:
         w = dict_to_eval_weights(weights)
         cfg.use_custom_weights = 1
