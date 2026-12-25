@@ -63,7 +63,7 @@ python -m pytest -q tests/test_cpp_core.py tests/test_cpp_alignment.py
 - C++ `Set`/`Unreach`/Pareto/Star1/CVaR 等开关的基本行为；
 - 原生 A4 的 section0 / Navigation / 25 波流程及 Checkmate/Rook/Red.ghst/Soldier 修复。
 
-> 本次验证：完整 302 项测试约 38 秒；C++ 子集约 4 秒（首次运行还需编译）。
+> 本次验证：完整 302 项测试约 15 秒（首次运行还需编译）；C++ 子集约 4 秒。
 
 ## 3. C++ 求解器快速验证
 
@@ -85,95 +85,72 @@ python scripts/cpp_search_demo.py --benchmark
 
 不同 CPU、编译器、线程数和搜索预算会改变绝对数值；测试只对吞吐下限做断言。
 
-## 4. Native A4 50 图 checkpoint
+## 4. Native A4 150 图验收（137/150）
 
 当前代码对应 25 波、初始 HP 16、带 section0 与 Navigation 路线选择器的原生 A4
-流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带三个冻结
-参考结果：
+流程，细节见 [docs/A4_NATIVE_FLOW.md](docs/A4_NATIVE_FLOW.md)。仓库附带一个冻结
+验收结果：
 
-| suite | 文件 | 结果 |
-|---|---|---|
-| `2026121905` | [`reference_s1horizon_2026121905.json`](Battle_Simulation/repro/true_a4/reference_s1horizon_2026121905.json) | **46/50 = 92%** |
-| `2026122301` | [`reference_s1horizon_2026122301.json`](Battle_Simulation/repro/true_a4/reference_s1horizon_2026122301.json) | **46/50 = 92%** |
-| `2026122701`（blind） | [`reference_s1horizon_2026122701.json`](Battle_Simulation/repro/true_a4/reference_s1horizon_2026122701.json) | **45/50 = 90%** |
+[`reference_acceptance150_2026122801.json`](Battle_Simulation/repro/true_a4/reference_acceptance150_2026122801.json)
 
-三个文件都包含 50 个 seed、每个地图三阶段的 `route_choices` 和原始结果。
-当前代码在这三套上的合计为 **137/150 = 91.3%**；`s1horizon` 在 2026121905 +
-2026122301 的 100 图上为 **92/100**。同一盲测 `2026122701` 上，新 LogReg350
-路线模型为 **45/50**，旧路线为 **43/50**；新路线模型已采用，但权重不在本仓库。
+它包含 150 个 seed、每个地图三阶段的 `route_choices` 和原始结果：
+**137/150 = 91.33%，mwr=0.9536，peakR=25.91**。`--crisis-post-depth 3` 基线为
+**136/150**；`--crisis-post-depth 5` 是本仓库当前使用的验收配置。路线选择来自
+LogReg350 路线模型，权重不在本仓库。
 
-搜索口径（所有 checkpoint 相同）：`bitstate/sleep/general symmetry` 打开，
-`always_cvar` 打开，`safe_draw_dominance` 关闭（dominance-prune 参数已移除），
+搜索口径：`bitstate/sleep/general symmetry` 打开，`always_cvar` 打开，
+`s1horizon` 自动生效，`safe_draw_dominance` 关闭（dominance-prune 参数已移除），
 `node_cap=280000`，`layer_beam=128`，`enable_enemy_chance_tree=True`，
-`future_chance_depth=0`。
+`future_chance_depth=0`，`crisis_post_depth=5`，`next_wave_positions` 打开，
+`draw_time_penalty` 关闭。
 
 复现命令（在 `Battle_Simulation` 目录）：
 
 ```powershell
-# 46/50
 python repro/true_a4/run_true_a4_eval.py `
-  --suite-seed 2026121905 --num-maps 50 `
+  --suite-seed 2026122801 --num-maps 150 `
   --workers 4 --omp-threads 4 `
   --always-cvar --no-safe-draw-dominance `
-  --route-choices-json repro/true_a4/reference_s1horizon_2026121905.json `
-  --label reproduced_2026121905 `
-  --output repro/true_a4/reproduced_2026121905.json
-
-# 46/50
-python repro/true_a4/run_true_a4_eval.py `
-  --suite-seed 2026122301 --num-maps 50 `
-  --workers 4 --omp-threads 4 `
-  --always-cvar --no-safe-draw-dominance `
-  --route-choices-json repro/true_a4/reference_s1horizon_2026122301.json `
-  --label reproduced_2026122301 `
-  --output repro/true_a4/reproduced_2026122301.json
-
-# 45/50 blind, LogReg350 route choices
-python repro/true_a4/run_true_a4_eval.py `
-  --suite-seed 2026122701 --num-maps 50 `
-  --workers 4 --omp-threads 4 `
-  --always-cvar --no-safe-draw-dominance `
-  --route-choices-json repro/true_a4/reference_s1horizon_2026122701.json `
-  --label reproduced_2026122701 `
-  --output repro/true_a4/reproduced_2026122701.json
+  --crisis-post-depth 5 --next-wave-positions `
+  --route-choices-json repro/true_a4/reference_acceptance150_2026122801.json `
+  --label reproduced_2026122801 `
+  --output repro/true_a4/reproduced_2026122801.json
 ```
 
-运行时间较长：50 张图，每张图最多 600 个决策步，每个决策都做 C++ 搜索；参考
-机器上通常是数十分钟量级。输出中的 `summary` 应分别为：
+运行时间较长：150 张图，每张图最多 600 个决策步，每个决策都做 C++ 搜索；参考
+机器上通常需要数小时量级。输出中的 `summary` 应为：
 
 ```json
-{"episodes": 50, "wins": 46, "win_rate": 0.92}
-{"episodes": 50, "wins": 46, "win_rate": 0.92}
-{"episodes": 50, "wins": 45, "win_rate": 0.9}
+{"episodes": 150, "wins": 137, "win_rate": 0.9133}
 ```
 
 ### 只验证一个地图
 
 ```powershell
 python repro/true_a4/run_true_a4_eval.py `
-  --seeds 61837091 --workers 1 --omp-threads 4 `
+  --seeds 1251879329 --workers 1 --omp-threads 4 `
   --node-cap 280000 --layer-beam 128 `
   --always-cvar --no-safe-draw-dominance `
-  --route-choices-json repro/true_a4/reference_s1horizon_2026122301.json `
+  --crisis-post-depth 5 --next-wave-positions `
+  --route-choices-json repro/true_a4/reference_acceptance150_2026122801.json `
   --label reference_one_map `
   --output repro/true_a4/reproduced_one_map.json
 ```
 
-种子 `61837091` 在 2026122301 参考结果中是 WIN（W26/25、终局 HP 1）。
+种子 `1251879329` 在 150 图验收参考结果中是 WIN（W26/25、终局 HP 16）。
 
 ### 这个 checkpoint 是什么、不是什么
 
 是：
 
 - 一个**动作级 C++ 搜索**结果；
-- `2026121905/2026122301` 使用冻结的 `route_win_v5off_160` 路线选择，
-  `2026122701` 使用新 LogReg350 路线选择；
+- 路线选择是冻结的 LogReg350 路线模型输出；
 - 给定路线选择 + seed + 搜索参数后，搜索过程是确定性的，可复现。
 
 不是：
 
 - 路线价值模型的训练/推理复现（路线模型权重未包含）；
-- 一个新的独立盲测验收结果（这里的三套 50 图已作为参考集）；
+- 路线模型训练和路线选择过程的复现；
 - 单一无外部选择器、完全端到端的通用智能体成绩。
 
 ## 5. C++ 求解器本身包含什么

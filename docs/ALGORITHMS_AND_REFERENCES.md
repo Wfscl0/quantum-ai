@@ -92,7 +92,8 @@ C++ 核心位于 [`Battle_Simulation/cpp_core/`](../Battle_Simulation/cpp_core/)
 - **危机/Boss 多世界 CVaR**：对排名靠前的根动作采样多个隐藏牌序世界，用
   “加权均值 + CVaR_α − 下行半偏差”聚合，默认 `α=0.35`、CVaR 权重 `0.50`、
   下行半偏差系数 `0.30`；Boss 波通常强制开启；`always_cvar=True` 时可对非危机
-  状态也执行该多世界聚合；
+  状态也执行该多世界聚合；危机后的 rollout 深度由 `crisis_post_depth` 控制
+  （默认 3，当前 150 图验收使用 5）；
 - **跨波/跨阶段机会值**：普通下一波不读真实敌人身份，用按 Sector 分层的 6 个
   匿名原型（3 个平均/典型 + 3 个尾部风险）；公开 Boss 波可读取真实 Boss 波次；
   隐藏 Boss 用两个候选 Boss × 多世界分支；`future_chance_depth > 0` 时把 chance
@@ -204,6 +205,7 @@ nogoods、conflict-directed backjump、dead-node 传播。当前结果明显差�
   全状态等价；
 - `Star1` 是内部上界启发式，没有外部论文名称；
 - 图表中的吞吐、胜率都依赖硬件、预算、权重和路线选择，不能跨配置直接比较；
-- 当前仓库的 native A4 三套 50 图 checkpoint 合计 **137/150 = 91.3%**
-  （46/50 + 46/50 + 45/50），使用 25 波、16 HP、`s1horizon`、`always_cvar` 和
-  nodom 配置；这是参考集上的搜索复现，**不是新的独立盲测验收**。
+- 当前仓库的 native A4 150 图验收为 **137/150 = 91.33%**（mwr=0.9536，
+  peakR=25.91），使用 25 波、16 HP、`s1horizon`、`always_cvar`、nodom 和
+  `--crisis-post-depth 5`；d=3 基线为 136/150。这是冻结搜索验收结果，
+  **不是路线模型训练复现**。

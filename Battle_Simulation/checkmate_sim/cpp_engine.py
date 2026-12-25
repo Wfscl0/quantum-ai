@@ -959,7 +959,7 @@ def make_search_config(
     s1horizon_wave_limit: int = 0,
     crisis_draw_verify: bool = False,
     draw_enemy_chance: bool = False,
-    draw_time_penalty: bool = True,
+    draw_time_penalty: bool = False,
     weights: dict[str, float] | None = None,
 ) -> Any:
     cfg = _FFI.new("SearchConfig *")

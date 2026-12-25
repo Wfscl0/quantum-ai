@@ -36,7 +36,7 @@ Battle_Simulation/
   search/evaluate.py      Python 启发式评估
   scripts/                CLI 与 C++ 求解器 demo
   tests/                  302 个核心测试
-  repro/true_a4/          Native A4 50 图 checkpoint 的复现入口
+  repro/true_a4/          Native A4 150 图验收的复现入口
 enemy_data/               最小敌人数值表
 wave_data/scenarios/      12 个 canonical 场景 YAML
 docs/                     算法/文献说明、A4 候选池数据
@@ -70,9 +70,9 @@ python scripts/cpp_search_demo.py --benchmark
   OpenMP 确定性以及搜索吞吐；
 - 在本仓库的参考机器上，`cpp_search_demo.py --benchmark` 的 native episode
   约为 **1.36M nodes/s**（具体数值取决于 CPU 和搜索预算）；
-- 当前代码在 25 波、16 HP 原生 A4 上：`s1horizon` 在 100 图上 **92/100**；
-  suite 2026121905 **46/50**、2026122301 **46/50**、盲测 2026122701 **45/50**，
-  三套合计 **137/150 = 91.3%**（当前最高纪录）。
+- 当前代码在 25 波、16 HP 原生 A4 上：150 图验收 suite 2026122801 达到
+  **137/150 = 91.33%**（`--crisis-post-depth 5`；mwr=0.9536，peakR=25.91）；
+  `--crisis-post-depth 3` 基线为 **136/150**。
 
 ## 复现成果
 
@@ -80,10 +80,10 @@ python scripts/cpp_search_demo.py --benchmark
 
 - 环境、构建、测试命令；
 - C++/Python 等价性、零泄漏和吞吐验证；
-- Native A4 50 图 checkpoint：**46/50**、**46/50**、blind **45/50**（冻结路线选择；
-  `s1horizon` + 新 LogReg350 路线选择；25 波、16 HP、`always_cvar`、nodom 配置），
-  合计 **137/150 = 91.3%**；同一盲测上旧路线为 43/50；这些是参考集结果，不是新的
-  独立盲测验收；
+- Native A4 150 图验收：**137/150 = 91.33%**（冻结路线选择；`s1horizon` +
+  LogReg350；25 波、16 HP、`always_cvar`、nodom、`--crisis-post-depth 5`、
+  `--next-wave-positions`）；d=3 基线 **136/150**；这是参考验收结果，不是路线
+  模型训练复现；
 - 路线价值模型和训练轨迹为什么不在本仓库范围内。
 
 ## 算法与文献

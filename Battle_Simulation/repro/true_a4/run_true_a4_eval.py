@@ -162,7 +162,7 @@ def _run_one(job: dict[str, Any]) -> dict[str, Any]:
         node_cap=int(job["node_cap"]),
         layer_beam=int(job["layer_beam"]),
         num_crisis_worlds=int(job.get("num_crisis_worlds", 12)),
-        crisis_post_depth=3,
+        crisis_post_depth=int(job.get("crisis_post_depth", 3)),
         num_threads=int(job["omp_threads"]),
         enable_crisis_cvar=True,
         enable_star1=True,
@@ -319,12 +319,13 @@ def main() -> None:
     ap.add_argument("--s1horizon-wave-limit", type=int, default=0,
                     help="Enable true-horizon rollout before this wave index; 0 = auto by layout, negative = disabled")
     ap.add_argument("--num-crisis-worlds", type=int, default=12)
+    ap.add_argument("--crisis-post-depth", type=int, default=3)
     ap.add_argument("--crisis-draw-verify", action=argparse.BooleanOptionalAction, default=False,
                     help="Re-run draw actions through Crisis m-world CVaR (experimental)")
     ap.add_argument("--draw-enemy-chance", action=argparse.BooleanOptionalAction, default=False,
                     help="Exact root draw chance node uses use_enemy_chance (experimental)")
-    ap.add_argument("--draw-time-penalty", action=argparse.BooleanOptionalAction, default=True,
-                    help="Subtract time_penalty(w,1) from root draw samples (default on)")
+    ap.add_argument("--draw-time-penalty", action=argparse.BooleanOptionalAction, default=False,
+                    help="Subtract time_penalty(w,1) from root draw samples (experimental; default off)")
     # Deprecated aliases: removed experimental dominance knobs are still
     # accepted so old REPRODUCTION.md commands do not fail with an argparse
     # error.  They are ignored (the implementation was removed).
@@ -421,6 +422,7 @@ def main() -> None:
             "safe_draw_alert_margin": int(args.safe_draw_alert_margin),
             "s1horizon_wave_limit": int(args.s1horizon_wave_limit),
             "num_crisis_worlds": int(args.num_crisis_worlds),
+            "crisis_post_depth": int(args.crisis_post_depth),
             "crisis_draw_verify": bool(args.crisis_draw_verify),
             "draw_enemy_chance": bool(args.draw_enemy_chance),
             "draw_time_penalty": bool(args.draw_time_penalty),
@@ -474,7 +476,7 @@ def main() -> None:
             "chance_tree": args.chance_tree, "future_chance_depth": args.future_chance_depth,
             "always_cvar": bool(args.always_cvar),
             "num_crisis_worlds": args.num_crisis_worlds,
-            "crisis_post_depth": 3,
+            "crisis_post_depth": int(args.crisis_post_depth),
             "safe_draw_dominance": bool(args.safe_draw_dominance),
             "safe_draw_min_cd": int(args.safe_draw_min_cd),
             "safe_draw_max_enemy_atk": int(args.safe_draw_max_enemy_atk),

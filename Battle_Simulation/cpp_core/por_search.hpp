@@ -1050,8 +1050,8 @@ struct SearchConfig {
     // s1horizon: enable true-horizon rollout only before this wave index.
     // 0 = auto by layout (25-wave -> 10, 21-wave -> 8); <0 = disabled.
     int s1horizon_wave_limit;
-    // Crisis draw A/B switches.  Defaults: time penalty on, MC/exact off,
-    // matching the 47/50 split result; enable individually for experiments.
+    // Crisis draw A/B switches.  Defaults are all off, reproducing the
+    // 136/150 fresh acceptance baseline; enable individually for experiments.
     uint8_t crisis_draw_verify;          // 1 = re-run draw actions through m-world Crisis CVaR
     uint8_t draw_enemy_chance;            // 1 = exact draw chance node uses use_enemy_chance
     uint8_t draw_time_penalty;            // 1 = subtract time_penalty(w,1) from draw samples

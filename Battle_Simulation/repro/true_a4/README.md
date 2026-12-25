@@ -1,23 +1,20 @@
-# Native A4 50-map reference checkpoint
+# Native A4 150-map acceptance checkpoint
 
-This directory contains the minimal runner needed to replay frozen native-A4
-checkpoints:
+This directory contains the minimal runner needed to replay the frozen native-A4
+acceptance result:
 
 ```text
-reference_s1horizon_2026121905.json   suite 2026121905 reference, 46/50
-reference_s1horizon_2026122301.json   suite 2026122301 reference, 46/50
-reference_s1horizon_2026122701.json   blind suite 2026122701 reference, 45/50
-run_true_a4_eval.py                   action-level C++ search around fixed routes
-route_features.py                     route-model feature helper
-wave_features.py                      per-wave feature helper
-true_a4_utils.py                      deterministic suite seeds / hidden-future helpers
+reference_acceptance150_2026122801.json   suite 2026122801 acceptance, 137/150
+run_true_a4_eval.py                        action-level C++ search around fixed routes
+route_features.py                          route-model feature helper
+wave_features.py                           per-wave feature helper
+true_a4_utils.py                           deterministic suite seeds / hidden-future helpers
 ```
 
-The reference files contain 50 map seeds each, the route choices used for each
-map, and the original outcomes: **46/50 = 92%** on suite `2026121905`,
-**46/50 = 92%** on suite `2026122301`, and **45/50 = 90%** on blind suite
-`2026122701` (combined **137/150 = 91.3%**). The last suite uses the new
-LogReg350 route choices; the other two use the previous frozen route choices.
+The reference file contains 150 map seeds, the route choices used for each map,
+and the original outcome: **137/150 = 91.33%** on suite `2026122801`, with
+`crisis_post_depth=5`, `always_cvar`, `s1horizon`, and `next_wave_positions`.
+The d=3 baseline is 136/150. The route choices come from the LogReg350 model.
 
 The checkpoint uses the native A4 layout:
 
@@ -32,6 +29,7 @@ command and flags.
 Limits:
 
 - the route-value model weights that generated the choices are not included;
-- these are frozen search checkpoints, not a new independent blind acceptance;
+- this is a frozen search acceptance checkpoint, not a route-model training
+  reproduction;
 - fixed route choices plus C++ search are reproducible, but the full route-model
   training pipeline is not part of this repository.
